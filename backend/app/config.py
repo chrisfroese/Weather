@@ -10,7 +10,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # .env lives at the repo root (see README); "../.env" covers running from
+    # backend/ in dev, ".env" covers container/other CWDs. Later files win.
+    model_config = SettingsConfigDict(
+        env_file=("../.env", ".env"), env_file_encoding="utf-8", extra="ignore"
+    )
 
     app_name: str = "weather-dashboard"
     nws_user_agent_email: str = ""

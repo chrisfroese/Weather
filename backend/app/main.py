@@ -20,6 +20,7 @@ from app.config import get_settings
 from app.deps import AppState, build_state
 from app.obs import setup_logging
 from app.ratelimit import RateLimitExceeded
+from app.routers import geocode
 from app.upstream import UpstreamError
 
 settings = get_settings()
@@ -44,6 +45,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+app.include_router(geocode.router)
 
 
 @app.exception_handler(RateLimitExceeded)
