@@ -1,17 +1,42 @@
 """FastAPI application entry point.
 
-No upstream data source; wires middleware, health check, and (in later
-phases) the proxy routers for each upstream API domain.
+No upstream data source; wires middleware, lifespan-managed shared state
+(HTTP client, cache, rate limiter, upstream clients), error mapping, and
+the health check. Feature routers land in later phases.
 """
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.cache import RedisCache
 from app.config import get_settings
+from app.deps import AppState, build_state
+from app.obs import setup_logging
+from app.ratelimit import RateLimitExceeded
+from app.upstream import UpstreamError
 
 settings = get_settings()
+setup_logging(settings.log_level)
 
-app = FastAPI(title=settings.app_name)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    state = build_state(settings)
+    app.state.app_state = state
+    try:
+        yield
+    finally:
+        await state.http.aclose()
+
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,6 +46,38 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(RateLimitExceeded)
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={"error": str(exc), "source": exc.source},
+        headers={"Retry-After": str(int(exc.retry_after_seconds) + 1)},
+    )
+
+
+@app.exception_handler(UpstreamError)
+async def upstream_error_handler(request: Request, exc: UpstreamError) -> JSONResponse:
+    return JSONResponse(
+        status_code=502,
+        content={"error": str(exc), "source": exc.source},
+    )
+
+
 @app.get("/healthz")
-def healthz() -> dict[str, str]:
-    return {"status": "ok"}
+async def healthz(request: Request) -> dict[str, Any]:
+    state: AppState = request.app.state.app_state
+    cache_backend = "redis" if isinstance(state.cache, RedisCache) else "memory"
+    health: dict[str, Any] = {
+        "status": "ok",
+        "cache_backend": cache_backend,
+        "keys_configured": {
+            "ncei": bool(settings.ncei_cdo_token),
+            "airnow": bool(settings.airnow_api_key),
+            "firms": bool(settings.firms_map_key),
+            "aqs": bool(settings.aqs_email and settings.aqs_key),
+            "nws_user_agent_email": bool(settings.nws_user_agent_email),
+        },
+    }
+    if isinstance(state.cache, RedisCache):
+        health["redis_ok"] = await state.cache.ping()
+    return health

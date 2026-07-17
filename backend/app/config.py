@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     ncei_cdo_token: str = ""
     airnow_api_key: str = ""
     firms_map_key: str = ""
+    aqs_email: str = ""
+    aqs_key: str = ""
 
     admin_username: str = "admin"
     admin_password: str = ""
