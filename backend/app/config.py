@@ -38,6 +38,9 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
+    # GLM lightning ingest worker (downloads GOES GLM files continuously).
+    lightning_ingest: bool = True
+
     @property
     def nws_user_agent(self) -> str:
         """User-Agent required by api.weather.gov.

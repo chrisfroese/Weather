@@ -8,6 +8,8 @@ import ForecastWidget from './widgets/ForecastWidget'
 import AlertsWidget from './widgets/AlertsWidget'
 import SunMoonWidget from './widgets/SunMoonWidget'
 import UVWidget from './widgets/UVWidget'
+import AQIWidget from './widgets/AQIWidget'
+import LightningWidget from './widgets/LightningWidget'
 
 export default function DashboardPanel() {
   const { selected } = useLocationState()
@@ -21,6 +23,8 @@ export default function DashboardPanel() {
         <AlertsWidget />
         <SunMoonWidget />
         <UVWidget />
+        <AQIWidget />
+        <LightningWidget />
         <div className="xl:col-span-2">
           <ForecastWidget />
         </div>

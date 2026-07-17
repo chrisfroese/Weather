@@ -10,6 +10,8 @@ export interface LayerConfig {
 /** Registry grows as data layers land in later phases. */
 export const DEFAULT_LAYERS: LayerConfig[] = [
   { id: 'alerts', label: 'NWS alerts', enabled: true, opacity: 0.35 },
+  { id: 'aqi', label: 'Air quality (AQI)', enabled: false, opacity: 0.85 },
+  { id: 'lightning', label: 'Lightning (GLM, 60 min)', enabled: false, opacity: 0.9 },
   { id: 'terminator', label: 'Day/night terminator', enabled: false, opacity: 0.3 },
 ]
 

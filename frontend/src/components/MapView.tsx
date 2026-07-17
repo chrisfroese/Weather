@@ -9,9 +9,10 @@ import { useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import type { FeatureCollection } from 'geojson'
 import { useQuery } from '@tanstack/react-query'
-import { alertsRegion } from '../lib/api'
+import { airCurrent, alertsRegion, lightningFlashes } from '../lib/api'
 import type { AlertFeature } from '../lib/api'
 import { SEVERITY_COLORS } from '../lib/alertColors'
+import { aqiCategory } from '../lib/aqi'
 import type { LayerConfig } from '../lib/layers'
 import { nightPolygon } from '../lib/solar'
 import { useLocationState } from '../context/LocationContext'
@@ -151,6 +152,144 @@ export default function MapView({ layers }: Props) {
     }
     map.setPaintProperty('alerts-fill', 'fill-opacity', alertsConfig?.opacity ?? 0.35)
   }, [ready, alerts, alertsConfig])
+
+  // AQI layer: monitoring-station circles (AirNow) or a single modeled
+  // value at the selected point (Open-Meteo fallback), EPA color scale.
+  const aqiConfig = layers.find((l) => l.id === 'aqi')
+  const { data: air } = useQuery({
+    queryKey: ['air-current', selected.lat, selected.lon],
+    queryFn: () => airCurrent(selected.lat, selected.lon),
+    enabled: aqiConfig?.enabled ?? false,
+    refetchInterval: 5 * 60 * 1000,
+    retry: false,
+  })
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    if (!(aqiConfig?.enabled ?? false)) {
+      if (map.getLayer('aqi-circles')) {
+        map.removeLayer('aqi-circles')
+        map.removeSource('aqi')
+      }
+      return
+    }
+    const features: GeoJSON.Feature[] = []
+    if (air) {
+      if (Array.isArray(air.data)) {
+        for (const o of air.data) {
+          if (o.Latitude == null || o.Longitude == null || o.AQI == null) continue
+          features.push({
+            type: 'Feature',
+            properties: {
+              aqi: o.AQI,
+              label: `${o.ParameterName}: AQI ${o.AQI} (${o.Category?.Name ?? ''}) — ${o.ReportingArea ?? ''}`,
+              color: aqiCategory(o.AQI).color,
+            },
+            geometry: { type: 'Point', coordinates: [o.Longitude, o.Latitude] },
+          })
+        }
+      } else if (air.data.current?.us_aqi != null) {
+        const aqi = Number(air.data.current.us_aqi)
+        features.push({
+          type: 'Feature',
+          properties: {
+            aqi,
+            label: `Modeled AQI ${aqi} (${aqiCategory(aqi).label}) — Open-Meteo/CAMS`,
+            color: aqiCategory(aqi).color,
+          },
+          geometry: { type: 'Point', coordinates: [selected.lon, selected.lat] },
+        })
+      }
+    }
+    const collection = { type: 'FeatureCollection', features } as FeatureCollection
+    const source = map.getSource('aqi') as maplibregl.GeoJSONSource | undefined
+    if (source) {
+      source.setData(collection)
+    } else {
+      map.addSource('aqi', { type: 'geojson', data: collection })
+      map.addLayer({
+        id: 'aqi-circles',
+        type: 'circle',
+        source: 'aqi',
+        paint: {
+          'circle-radius': 10,
+          'circle-color': ['get', 'color'],
+          'circle-stroke-color': '#0f172a',
+          'circle-stroke-width': 1.5,
+          'circle-opacity': aqiConfig?.opacity ?? 0.85,
+        },
+      })
+      map.on('click', 'aqi-circles', (e) => {
+        const feature = e.features?.[0]
+        if (!feature) return
+        new maplibregl.Popup()
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<div style="color:#0f172a;font-size:12px">${escapeHtml(
+              String(feature.properties?.label ?? ''),
+            )}<br/><a href="https://www.airnow.gov/" target="_blank" rel="noreferrer">airnow.gov</a></div>`,
+          )
+          .addTo(map)
+      })
+    }
+    map.setPaintProperty('aqi-circles', 'circle-opacity', aqiConfig?.opacity ?? 0.85)
+  }, [ready, air, aqiConfig, selected])
+
+  // Lightning layer: GLM flashes in a wide box around the location, colored
+  // by age (bright = recent). Refreshes every 60 s.
+  const lightningConfig = layers.find((l) => l.id === 'lightning')
+  const { data: flashes } = useQuery({
+    queryKey: ['lightning-flashes', Math.round(selected.lat), Math.round(selected.lon)],
+    queryFn: () =>
+      lightningFlashes(selected.lon - 10, selected.lat - 8, selected.lon + 10, selected.lat + 8),
+    enabled: lightningConfig?.enabled ?? false,
+    refetchInterval: 60 * 1000,
+    retry: false,
+  })
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    if (!(lightningConfig?.enabled ?? false)) {
+      if (map.getLayer('lightning-circles')) {
+        map.removeLayer('lightning-circles')
+        map.removeSource('lightning')
+      }
+      return
+    }
+    const now = Date.now() / 1000
+    const features: GeoJSON.Feature[] = (flashes?.data.flashes ?? []).map((f) => ({
+      type: 'Feature',
+      properties: { ageMin: (now - f.time) / 60 },
+      geometry: { type: 'Point', coordinates: [f.lon, f.lat] },
+    }))
+    const collection = { type: 'FeatureCollection', features } as FeatureCollection
+    const source = map.getSource('lightning') as maplibregl.GeoJSONSource | undefined
+    if (source) {
+      source.setData(collection)
+    } else {
+      map.addSource('lightning', { type: 'geojson', data: collection })
+      map.addLayer({
+        id: 'lightning-circles',
+        type: 'circle',
+        source: 'lightning',
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['get', 'ageMin'], 0, 4, 60, 2],
+          'circle-color': [
+            'interpolate',
+            ['linear'],
+            ['get', 'ageMin'],
+            0, '#fde047',
+            20, '#fb923c',
+            60, '#64748b',
+          ],
+          'circle-opacity': lightningConfig?.opacity ?? 0.9,
+        },
+      })
+    }
+    map.setPaintProperty('lightning-circles', 'circle-opacity', lightningConfig?.opacity ?? 0.9)
+  }, [ready, flashes, lightningConfig])
 
   // Day/night terminator: computed locally (NOAA GML solar math), refreshed
   // every 5 minutes while enabled.

@@ -7,6 +7,8 @@ the health check. Feature routers land in later phases.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -20,7 +22,7 @@ from app.config import get_settings
 from app.deps import AppState, build_state
 from app.obs import setup_logging
 from app.ratelimit import RateLimitExceeded
-from app.routers import alerts, astro, geocode, uv, weather
+from app.routers import air, alerts, astro, geocode, lightning, uv, weather
 from app.upstream import UpstreamError
 
 settings = get_settings()
@@ -31,9 +33,16 @@ setup_logging(settings.log_level)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     state = build_state(settings)
     app.state.app_state = state
+    glm_task: asyncio.Task[None] | None = None
+    if state.glm_worker is not None:
+        glm_task = asyncio.create_task(state.glm_worker.run())
     try:
         yield
     finally:
+        if glm_task is not None:
+            glm_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await glm_task
         await state.http.aclose()
 
 
@@ -52,6 +61,8 @@ app.include_router(weather.router)
 app.include_router(alerts.router)
 app.include_router(astro.router)
 app.include_router(uv.router)
+app.include_router(air.router)
+app.include_router(lightning.router)
 
 
 @app.exception_handler(RateLimitExceeded)

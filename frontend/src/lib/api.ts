@@ -171,6 +171,66 @@ export function uvDaily(lat: number, lon: number): Promise<Envelope<EPAUVDaily[]
   return apiGet('/uv/daily', coordParams(lat, lon))
 }
 
+/* ---- Air quality + lightning ---- */
+
+export interface AirNowObservation {
+  ParameterName?: string
+  AQI?: number
+  Category?: { Number?: number; Name?: string }
+  ReportingArea?: string
+  Latitude?: number
+  Longitude?: number
+}
+
+export interface OpenMeteoAir {
+  current?: Record<string, number | string>
+}
+
+export interface LightningFlash {
+  time: number
+  lat: number
+  lon: number
+  energy_j: number
+}
+
+export interface LightningFlashes {
+  count: number
+  flashes: LightningFlash[]
+}
+
+export interface LightningSummary {
+  count: number
+  nearest_km: number | null
+  radius_km: number
+  minutes: number
+}
+
+export function airCurrent(
+  lat: number,
+  lon: number,
+): Promise<Envelope<AirNowObservation[] | OpenMeteoAir>> {
+  return apiGet('/air/current', coordParams(lat, lon))
+}
+
+export function lightningFlashes(
+  west: number,
+  south: number,
+  east: number,
+  north: number,
+): Promise<Envelope<LightningFlashes>> {
+  return apiGet('/lightning/flashes', {
+    west: west.toFixed(2),
+    south: south.toFixed(2),
+    east: east.toFixed(2),
+    north: north.toFixed(2),
+    minutes: '60',
+  })
+}
+
+export function lightningSummary(lat: number, lon: number): Promise<Envelope<LightningSummary>> {
+  return apiGet('/lightning/summary', { ...coordParams(lat, lon), radius_km: '100' })
+}
+
 export function geocodeReverse(lat: number, lon: number): Promise<Envelope<GeocodeResult>> {
   return apiGet('/geocode/reverse', { lat: String(lat), lon: String(lon) })
 }

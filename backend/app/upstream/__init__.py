@@ -16,6 +16,7 @@ from app.upstream.nominatim import NominatimClient
 from app.upstream.nwps import NWPSClient
 from app.upstream.nws import NWSClient
 from app.upstream.open_meteo import OpenMeteoClient
+from app.upstream.open_meteo_air import OpenMeteoAirClient
 from app.upstream.swpc import SWPCClient
 from app.upstream.usgs_water import USGSWaterClient
 from app.upstream.usno import USNOClient
@@ -31,6 +32,7 @@ __all__ = [
     "NWPSClient",
     "NWSClient",
     "NominatimClient",
+    "OpenMeteoAirClient",
     "OpenMeteoClient",
     "SWPCClient",
     "USGSWaterClient",

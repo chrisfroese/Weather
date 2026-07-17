@@ -14,6 +14,7 @@ from fastapi import Request
 
 from app.cache import Cache, MemoryCache, RedisCache
 from app.config import Settings
+from app.lightning import GLMWorker
 from app.ratelimit import RateLimiter
 from app.upstream import (
     AirNowClient,
@@ -25,6 +26,7 @@ from app.upstream import (
     NominatimClient,
     NWPSClient,
     NWSClient,
+    OpenMeteoAirClient,
     OpenMeteoClient,
     SWPCClient,
     USGSWaterClient,
@@ -42,6 +44,7 @@ class AppState:
     limiter: RateLimiter
     nws: NWSClient
     open_meteo: OpenMeteoClient
+    open_meteo_air: OpenMeteoAirClient
     ncei: NCEIClient
     airnow: AirNowClient
     aqs: AQSClient
@@ -53,6 +56,7 @@ class AppState:
     swpc: SWPCClient
     firms: FIRMSClient
     nominatim: NominatimClient
+    glm_worker: GLMWorker | None = None
 
 
 def build_state(settings: Settings) -> AppState:
@@ -70,6 +74,7 @@ def build_state(settings: Settings) -> AppState:
         limiter=limiter,
         nws=NWSClient(*args),
         open_meteo=OpenMeteoClient(*args),
+        open_meteo_air=OpenMeteoAirClient(*args),
         ncei=NCEIClient(*args),
         airnow=AirNowClient(*args),
         aqs=AQSClient(*args),
@@ -81,6 +86,7 @@ def build_state(settings: Settings) -> AppState:
         swpc=SWPCClient(*args),
         firms=FIRMSClient(*args),
         nominatim=NominatimClient(*args),
+        glm_worker=GLMWorker(http) if settings.lightning_ingest else None,
     )
 
 
