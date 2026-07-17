@@ -4,6 +4,9 @@ export interface Meta {
   cached_at: number
   stale: boolean
   from_cache: boolean
+  source?: string
+  station?: string
+  area?: string
 }
 
 export interface Envelope<T> {
@@ -37,6 +40,97 @@ export async function apiGet<T>(path: string, params?: Record<string, string>): 
 
 export function geocodeSearch(q: string): Promise<Envelope<GeocodeResult[]>> {
   return apiGet('/geocode/search', { q })
+}
+
+/* ---- Weather + alerts (NWS shapes are loose; fields are optional) ---- */
+
+export interface NWSValue {
+  value: number | null
+  unitCode?: string
+}
+
+export interface NWSObservation {
+  properties?: {
+    textDescription?: string
+    temperature?: NWSValue
+    dewpoint?: NWSValue
+    windSpeed?: NWSValue
+    windDirection?: NWSValue
+    barometricPressure?: NWSValue
+    relativeHumidity?: NWSValue
+    timestamp?: string
+    icon?: string
+  }
+}
+
+export interface OpenMeteoCurrent {
+  current?: Record<string, number | string>
+  current_units?: Record<string, string>
+}
+
+export interface NWSForecastPeriod {
+  number: number
+  name: string
+  temperature: number
+  temperatureUnit: string
+  isDaytime: boolean
+  windSpeed?: string
+  windDirection?: string
+  shortForecast?: string
+  detailedForecast?: string
+  probabilityOfPrecipitation?: NWSValue
+  icon?: string
+}
+
+export interface NWSForecast {
+  properties?: { periods?: NWSForecastPeriod[]; updated?: string }
+  daily?: Record<string, (number | string)[]>
+}
+
+export interface AlertFeature {
+  id?: string
+  geometry: unknown
+  properties: {
+    event?: string
+    severity?: string
+    headline?: string
+    areaDesc?: string
+    description?: string
+    instruction?: string
+    effective?: string
+    ends?: string
+    expires?: string
+    senderName?: string
+    ['@id']?: string
+  }
+}
+
+export interface AlertCollection {
+  features?: AlertFeature[]
+}
+
+const coordParams = (lat: number, lon: number) => ({
+  lat: lat.toFixed(4),
+  lon: lon.toFixed(4),
+})
+
+export function weatherCurrent(
+  lat: number,
+  lon: number,
+): Promise<Envelope<NWSObservation & OpenMeteoCurrent>> {
+  return apiGet('/weather/current', coordParams(lat, lon))
+}
+
+export function weatherForecast(lat: number, lon: number): Promise<Envelope<NWSForecast>> {
+  return apiGet('/weather/forecast', coordParams(lat, lon))
+}
+
+export function alertsActive(lat: number, lon: number): Promise<Envelope<AlertCollection>> {
+  return apiGet('/alerts/active', coordParams(lat, lon))
+}
+
+export function alertsRegion(lat: number, lon: number): Promise<Envelope<AlertCollection>> {
+  return apiGet('/alerts/region', coordParams(lat, lon))
 }
 
 export function geocodeReverse(lat: number, lon: number): Promise<Envelope<GeocodeResult>> {

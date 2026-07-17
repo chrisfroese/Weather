@@ -1,17 +1,29 @@
-/** Main view: map alongside the widget dashboard; stacks on narrow screens. */
+/** Main view: map + layer panel alongside the widget dashboard; stacks on
+ * narrow screens. Owns the persisted map-layer state. */
 
+import { useState } from 'react'
 import MapView from '../components/MapView'
+import LayerPanel from '../components/LayerPanel'
 import DashboardPanel from '../components/DashboardPanel'
+import { loadLayers, saveLayers, type LayerConfig } from '../lib/layers'
 
 export default function Home() {
+  const [layers, setLayers] = useState<LayerConfig[]>(() => loadLayers())
+
+  function handleLayersChange(next: LayerConfig[]) {
+    setLayers(next)
+    saveLayers(next)
+  }
+
   return (
     <div className="grid h-full grid-cols-1 lg:grid-cols-[3fr_2fr]">
-      <section aria-label="Interactive map" className="h-[50vh] lg:h-[calc(100vh-49px)]">
-        <MapView />
+      <section aria-label="Interactive map" className="relative h-[50vh] lg:h-[calc(100vh-49px)]">
+        <LayerPanel layers={layers} onChange={handleLayersChange} />
+        <MapView layers={layers} />
       </section>
       <section
         aria-label="Dashboard widgets"
-        className="overflow-y-auto border-t border-slate-800 lg:border-l lg:border-t-0 lg:h-[calc(100vh-49px)]"
+        className="overflow-y-auto border-t border-slate-800 lg:h-[calc(100vh-49px)] lg:border-l lg:border-t-0"
       >
         <DashboardPanel />
       </section>

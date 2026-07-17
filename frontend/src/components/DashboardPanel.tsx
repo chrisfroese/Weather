@@ -1,24 +1,25 @@
-/** Widget dashboard panel. Placeholder grid until widgets land in Phase 4+. */
+/** Widget dashboard panel. Add/remove/reorder arrives in the dashboard-UX
+ * phase; for now renders the Phase 4 widgets in a responsive grid. */
 
 import { useLocationState } from '../context/LocationContext'
 import { formatCoords } from '../lib/coords'
+import CurrentConditionsWidget from './widgets/CurrentConditionsWidget'
+import ForecastWidget from './widgets/ForecastWidget'
+import AlertsWidget from './widgets/AlertsWidget'
 
 export default function DashboardPanel() {
   const { selected } = useLocationState()
   return (
     <div className="p-4">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
-        Dashboard — {selected.name} ({formatCoords(selected.lat, selected.lon, 2)})
+        {selected.name} · {formatCoords(selected.lat, selected.lon, 2)}
       </h2>
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {['Current conditions', '7-day forecast', 'Active alerts', 'Sun & moon'].map((title) => (
-          <div
-            key={title}
-            className="rounded-lg border border-dashed border-slate-700 p-4 text-sm text-slate-500"
-          >
-            {title} widget — coming in a later phase
-          </div>
-        ))}
+      <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <CurrentConditionsWidget />
+        <AlertsWidget />
+        <div className="xl:col-span-2">
+          <ForecastWidget />
+        </div>
       </div>
     </div>
   )
