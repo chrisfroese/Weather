@@ -1,0 +1,33 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Python
+*.egg-info/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Node / frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Databases / cache files
+*.sqlite3
+*.db
+backend/data/
+cache_fallback.json
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
