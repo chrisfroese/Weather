@@ -133,6 +133,44 @@ export function alertsRegion(lat: number, lon: number): Promise<Envelope<AlertCo
   return apiGet('/alerts/region', coordParams(lat, lon))
 }
 
+/* ---- Astronomy + UV ---- */
+
+export interface USNOPhenomenon {
+  phen: string
+  time: string
+}
+
+export interface USNOOneDay {
+  properties?: {
+    data?: {
+      sundata?: USNOPhenomenon[]
+      moondata?: USNOPhenomenon[]
+      curphase?: string
+      fracillum?: string
+      closestphase?: { phase?: string; date?: string; time?: string }
+    }
+  }
+}
+
+export interface EPAUVDaily {
+  ZIP?: number | string
+  UV_INDEX?: number
+  DATE?: string
+}
+
+export interface OpenMeteoUV {
+  daily?: { time?: string[]; uv_index_max?: number[] }
+}
+
+export function astroOneDay(lat: number, lon: number): Promise<Envelope<USNOOneDay>> {
+  const tz = String(-new Date().getTimezoneOffset() / 60)
+  return apiGet('/astro/oneday', { ...coordParams(lat, lon), tz })
+}
+
+export function uvDaily(lat: number, lon: number): Promise<Envelope<EPAUVDaily[] | OpenMeteoUV>> {
+  return apiGet('/uv/daily', coordParams(lat, lon))
+}
+
 export function geocodeReverse(lat: number, lon: number): Promise<Envelope<GeocodeResult>> {
   return apiGet('/geocode/reverse', { lat: String(lat), lon: String(lon) })
 }

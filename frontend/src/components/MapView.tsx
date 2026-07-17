@@ -13,6 +13,7 @@ import { alertsRegion } from '../lib/api'
 import type { AlertFeature } from '../lib/api'
 import { SEVERITY_COLORS } from '../lib/alertColors'
 import type { LayerConfig } from '../lib/layers'
+import { nightPolygon } from '../lib/solar'
 import { useLocationState } from '../context/LocationContext'
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
@@ -150,6 +151,46 @@ export default function MapView({ layers }: Props) {
     }
     map.setPaintProperty('alerts-fill', 'fill-opacity', alertsConfig?.opacity ?? 0.35)
   }, [ready, alerts, alertsConfig])
+
+  // Day/night terminator: computed locally (NOAA GML solar math), refreshed
+  // every 5 minutes while enabled.
+  const terminatorConfig = layers.find((l) => l.id === 'terminator')
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    const enabled = terminatorConfig?.enabled ?? false
+
+    if (!enabled) {
+      if (map.getLayer('terminator-fill')) {
+        map.removeLayer('terminator-fill')
+        map.removeSource('terminator')
+      }
+      return
+    }
+
+    function apply() {
+      const m = mapRef.current
+      if (!m) return
+      const feature = nightPolygon(new Date())
+      const source = m.getSource('terminator') as maplibregl.GeoJSONSource | undefined
+      if (source) {
+        source.setData(feature)
+      } else {
+        m.addSource('terminator', { type: 'geojson', data: feature })
+        m.addLayer({
+          id: 'terminator-fill',
+          type: 'fill',
+          source: 'terminator',
+          paint: { 'fill-color': '#1e1b4b', 'fill-opacity': terminatorConfig?.opacity ?? 0.3 },
+        })
+      }
+      m.setPaintProperty('terminator-fill', 'fill-opacity', terminatorConfig?.opacity ?? 0.3)
+    }
+
+    apply()
+    const timer = setInterval(apply, 5 * 60 * 1000)
+    return () => clearInterval(timer)
+  }, [ready, terminatorConfig])
 
   return (
     <div

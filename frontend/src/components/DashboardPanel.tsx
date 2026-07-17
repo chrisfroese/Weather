@@ -6,6 +6,8 @@ import { formatCoords } from '../lib/coords'
 import CurrentConditionsWidget from './widgets/CurrentConditionsWidget'
 import ForecastWidget from './widgets/ForecastWidget'
 import AlertsWidget from './widgets/AlertsWidget'
+import SunMoonWidget from './widgets/SunMoonWidget'
+import UVWidget from './widgets/UVWidget'
 
 export default function DashboardPanel() {
   const { selected } = useLocationState()
@@ -17,6 +19,8 @@ export default function DashboardPanel() {
       <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-2">
         <CurrentConditionsWidget />
         <AlertsWidget />
+        <SunMoonWidget />
+        <UVWidget />
         <div className="xl:col-span-2">
           <ForecastWidget />
         </div>
