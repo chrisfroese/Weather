@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import type { FeatureCollection } from 'geojson'
 import { useQuery } from '@tanstack/react-query'
-import { airCurrent, alertsRegion, lightningFlashes } from '../lib/api'
+import { airCurrent, alertsRegion, lightningFlashes, tidesStations, waterGages } from '../lib/api'
 import type { AlertFeature } from '../lib/api'
 import { SEVERITY_COLORS } from '../lib/alertColors'
 import { aqiCategory } from '../lib/aqi'
@@ -290,6 +290,142 @@ export default function MapView({ layers }: Props) {
     }
     map.setPaintProperty('lightning-circles', 'circle-opacity', lightningConfig?.opacity ?? 0.9)
   }, [ready, flashes, lightningConfig])
+
+  // Streamflow gages: circles colored by NWPS flood category.
+  const streamflowConfig = layers.find((l) => l.id === 'streamflow')
+  const { data: gages } = useQuery({
+    queryKey: ['water-gages-map', Math.round(selected.lat * 2), Math.round(selected.lon * 2)],
+    queryFn: () =>
+      waterGages(selected.lon - 1, selected.lat - 1, selected.lon + 1, selected.lat + 1),
+    enabled: streamflowConfig?.enabled ?? false,
+    refetchInterval: 5 * 60 * 1000,
+    retry: false,
+  })
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    if (!(streamflowConfig?.enabled ?? false)) {
+      if (map.getLayer('gage-circles')) {
+        map.removeLayer('gage-circles')
+        map.removeSource('gages')
+      }
+      return
+    }
+    const floodColors: Record<string, string> = {
+      action: '#facc15',
+      minor: '#fb923c',
+      moderate: '#f87171',
+      major: '#c084fc',
+    }
+    const features: GeoJSON.Feature[] = (gages?.data ?? [])
+      .filter((g) => g.lat != null && g.lon != null)
+      .map((g) => ({
+        type: 'Feature',
+        properties: {
+          color: floodColors[g.flood_category ?? ''] ?? '#38bdf8',
+          label: `${g.name ?? g.site_id} — discharge ${g.values['00060']?.value ?? '—'} cfs, stage ${g.values['00065']?.value ?? '—'} ft${g.flood_category ? `, status: ${g.flood_category}` : ''}`,
+          url: `https://waterdata.usgs.gov/monitoring-location/${g.site_id}/`,
+        },
+        geometry: { type: 'Point', coordinates: [g.lon!, g.lat!] },
+      }))
+    const collection = { type: 'FeatureCollection', features } as FeatureCollection
+    const source = map.getSource('gages') as maplibregl.GeoJSONSource | undefined
+    if (source) {
+      source.setData(collection)
+    } else {
+      map.addSource('gages', { type: 'geojson', data: collection })
+      map.addLayer({
+        id: 'gage-circles',
+        type: 'circle',
+        source: 'gages',
+        paint: {
+          'circle-radius': 6,
+          'circle-color': ['get', 'color'],
+          'circle-stroke-color': '#0f172a',
+          'circle-stroke-width': 1,
+          'circle-opacity': streamflowConfig?.opacity ?? 0.9,
+        },
+      })
+      map.on('click', 'gage-circles', (e) => {
+        const feature = e.features?.[0]
+        if (!feature) return
+        new maplibregl.Popup()
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<div style="color:#0f172a;font-size:12px;max-width:240px">${escapeHtml(
+              String(feature.properties?.label ?? ''),
+            )}<br/><a href="${escapeHtml(String(feature.properties?.url ?? ''))}" target="_blank" rel="noreferrer">USGS gage page</a></div>`,
+          )
+          .addTo(map)
+      })
+    }
+    map.setPaintProperty('gage-circles', 'circle-opacity', streamflowConfig?.opacity ?? 0.9)
+  }, [ready, gages, streamflowConfig])
+
+  // Tide stations: CO-OPS water-level station markers.
+  const tidesConfig = layers.find((l) => l.id === 'tides')
+  const { data: stations } = useQuery({
+    queryKey: ['tide-stations'],
+    queryFn: tidesStations,
+    enabled: tidesConfig?.enabled ?? false,
+    staleTime: 24 * 60 * 60 * 1000,
+    retry: false,
+  })
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    if (!(tidesConfig?.enabled ?? false)) {
+      if (map.getLayer('tide-circles')) {
+        map.removeLayer('tide-circles')
+        map.removeSource('tides')
+      }
+      return
+    }
+    const features: GeoJSON.Feature[] = (stations?.data ?? [])
+      .filter((s) => s.lat != null && s.lon != null)
+      .map((s) => ({
+        type: 'Feature',
+        properties: {
+          label: `${s.name}${s.state ? `, ${s.state}` : ''} (station ${s.id})`,
+          url: `https://tidesandcurrents.noaa.gov/stationhome.html?id=${s.id}`,
+        },
+        geometry: { type: 'Point', coordinates: [s.lon!, s.lat!] },
+      }))
+    const collection = { type: 'FeatureCollection', features } as FeatureCollection
+    const source = map.getSource('tides') as maplibregl.GeoJSONSource | undefined
+    if (source) {
+      source.setData(collection)
+    } else {
+      map.addSource('tides', { type: 'geojson', data: collection })
+      map.addLayer({
+        id: 'tide-circles',
+        type: 'circle',
+        source: 'tides',
+        paint: {
+          'circle-radius': 5,
+          'circle-color': '#2dd4bf',
+          'circle-stroke-color': '#0f172a',
+          'circle-stroke-width': 1,
+          'circle-opacity': tidesConfig?.opacity ?? 0.9,
+        },
+      })
+      map.on('click', 'tide-circles', (e) => {
+        const feature = e.features?.[0]
+        if (!feature) return
+        new maplibregl.Popup()
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<div style="color:#0f172a;font-size:12px">${escapeHtml(
+              String(feature.properties?.label ?? ''),
+            )}<br/><a href="${escapeHtml(String(feature.properties?.url ?? ''))}" target="_blank" rel="noreferrer">tidesandcurrents.noaa.gov</a></div>`,
+          )
+          .addTo(map)
+      })
+    }
+    map.setPaintProperty('tide-circles', 'circle-opacity', tidesConfig?.opacity ?? 0.9)
+  }, [ready, stations, tidesConfig])
 
   // Day/night terminator: computed locally (NOAA GML solar math), refreshed
   // every 5 minutes while enabled.

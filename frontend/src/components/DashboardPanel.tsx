@@ -10,6 +10,8 @@ import SunMoonWidget from './widgets/SunMoonWidget'
 import UVWidget from './widgets/UVWidget'
 import AQIWidget from './widgets/AQIWidget'
 import LightningWidget from './widgets/LightningWidget'
+import StreamflowWidget from './widgets/StreamflowWidget'
+import TideWidget from './widgets/TideWidget'
 
 export default function DashboardPanel() {
   const { selected } = useLocationState()
@@ -25,6 +27,8 @@ export default function DashboardPanel() {
         <UVWidget />
         <AQIWidget />
         <LightningWidget />
+        <StreamflowWidget />
+        <TideWidget />
         <div className="xl:col-span-2">
           <ForecastWidget />
         </div>

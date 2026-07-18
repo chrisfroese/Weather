@@ -22,7 +22,7 @@ from app.config import get_settings
 from app.deps import AppState, build_state
 from app.obs import setup_logging
 from app.ratelimit import RateLimitExceeded
-from app.routers import air, alerts, astro, geocode, lightning, uv, weather
+from app.routers import air, alerts, astro, geocode, lightning, tides, uv, water, weather
 from app.upstream import UpstreamError
 
 settings = get_settings()
@@ -63,6 +63,8 @@ app.include_router(astro.router)
 app.include_router(uv.router)
 app.include_router(air.router)
 app.include_router(lightning.router)
+app.include_router(water.router)
+app.include_router(tides.router)
 
 
 @app.exception_handler(RateLimitExceeded)

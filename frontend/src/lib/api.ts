@@ -231,6 +231,75 @@ export function lightningSummary(lat: number, lon: number): Promise<Envelope<Lig
   return apiGet('/lightning/summary', { ...coordParams(lat, lon), radius_km: '100' })
 }
 
+/* ---- Water + tides ---- */
+
+export interface GageSite {
+  site_id: string
+  name?: string
+  lat?: number
+  lon?: number
+  lid?: string | null
+  flood_category?: string | null
+  values: Record<string, { value?: string; time?: string }>
+}
+
+export interface USGSSeriesPayload {
+  value?: {
+    timeSeries?: {
+      variable?: { variableCode?: { value?: string }[]; unit?: { unitCode?: string } }
+      values?: { value?: { value?: string; dateTime?: string }[] }[]
+    }[]
+  }
+}
+
+export interface TideStation {
+  id: string
+  name?: string
+  state?: string
+  lat?: number
+  lon?: number
+  distance_km?: number
+}
+
+export interface TidePrediction {
+  t: string
+  v: string
+  type?: 'H' | 'L'
+}
+
+export function waterGages(
+  west: number,
+  south: number,
+  east: number,
+  north: number,
+): Promise<Envelope<GageSite[]>> {
+  return apiGet('/water/gages', {
+    west: west.toFixed(3),
+    south: south.toFixed(3),
+    east: east.toFixed(3),
+    north: north.toFixed(3),
+  })
+}
+
+export function waterSeries(site: string): Promise<Envelope<USGSSeriesPayload>> {
+  return apiGet('/water/series', { site, period: 'P7D' })
+}
+
+export function tidesNearest(lat: number, lon: number): Promise<Envelope<TideStation>> {
+  return apiGet('/tides/nearest', coordParams(lat, lon))
+}
+
+export function tidesStations(): Promise<Envelope<TideStation[]>> {
+  return apiGet('/tides/stations')
+}
+
+export function tidesPredictions(
+  station: string,
+  interval: 'hilo' | 'h',
+): Promise<Envelope<{ predictions?: TidePrediction[] }>> {
+  return apiGet('/tides/predictions', { station, days: '2', interval })
+}
+
 export function geocodeReverse(lat: number, lon: number): Promise<Envelope<GeocodeResult>> {
   return apiGet('/geocode/reverse', { lat: String(lat), lon: String(lon) })
 }

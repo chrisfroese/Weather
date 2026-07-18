@@ -60,7 +60,15 @@ class AppState:
 
 
 def build_state(settings: Settings) -> AppState:
-    http = httpx.AsyncClient(timeout=httpx.Timeout(20.0), follow_redirects=True)
+    # 35s: USGS bbox and CO-OPS queries can exceed 20s from a cold upstream.
+    # transport retries=2: retry connection *establishment* only (some NOAA/
+    # USGS endpoints intermittently time out on TLS connect); never re-sends
+    # a request that already reached the server.
+    http = httpx.AsyncClient(
+        timeout=httpx.Timeout(35.0, connect=10.0),
+        follow_redirects=True,
+        transport=httpx.AsyncHTTPTransport(retries=2),
+    )
     cache: Cache = (
         RedisCache(settings.redis_url) if settings.redis_url else MemoryCache(FALLBACK_CACHE_FILE)
     )

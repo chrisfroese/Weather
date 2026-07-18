@@ -12,6 +12,8 @@ export const DEFAULT_LAYERS: LayerConfig[] = [
   { id: 'alerts', label: 'NWS alerts', enabled: true, opacity: 0.35 },
   { id: 'aqi', label: 'Air quality (AQI)', enabled: false, opacity: 0.85 },
   { id: 'lightning', label: 'Lightning (GLM, 60 min)', enabled: false, opacity: 0.9 },
+  { id: 'streamflow', label: 'Streamflow gages', enabled: false, opacity: 0.9 },
+  { id: 'tides', label: 'Tide stations', enabled: false, opacity: 0.9 },
   { id: 'terminator', label: 'Day/night terminator', enabled: false, opacity: 0.3 },
 ]
 

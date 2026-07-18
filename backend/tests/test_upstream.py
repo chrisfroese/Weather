@@ -125,6 +125,44 @@ async def test_cache_control_max_age_caps_ttl() -> None:
     assert UpstreamClient._effective_ttl("current", None) == 300.0
 
 
+class ValidatingClient(DummyClient):
+    def _validate(self, value: object) -> None:
+        if isinstance(value, dict) and "error" in value:
+            raise UpstreamError(self.source, "error body")
+
+
+@pytest.mark.anyio
+async def test_validate_rejects_error_body_and_serves_stale() -> None:
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return httpx.Response(200, json={"good": True})
+        return httpx.Response(200, json={"error": {"message": "nope"}})
+
+    cache = MemoryCache()
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    client = ValidatingClient(http, cache, RateLimiter(rules={}), Settings())
+    first = await client.get_json("/data")
+    assert first.data == {"good": True}
+    for entry in cache._entries.values():
+        entry.expires_at = 0.0
+    second = await client.get_json("/data")
+    assert second.stale and second.data == {"good": True}, "error body must not replace cache"
+
+
+@pytest.mark.anyio
+async def test_validate_raises_without_cache() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"error": {"message": "nope"}})
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    client = ValidatingClient(http, MemoryCache(), RateLimiter(rules={}), Settings())
+    with pytest.raises(UpstreamError):
+        await client.get_json("/data")
+
+
 @pytest.mark.anyio
 async def test_get_text_returns_raw_body() -> None:
     def handler(request: httpx.Request) -> httpx.Response:

@@ -72,6 +72,13 @@ class UpstreamClient:
     def _headers(self) -> dict[str, str]:
         return {}
 
+    def _validate(self, value: Any) -> None:
+        """Reject payloads that are errors despite HTTP 200 (e.g. CO-OPS).
+
+        Raise UpstreamError to trigger stale-if-error handling; the payload
+        is then never cached.
+        """
+
     async def get_json(
         self,
         path: str,
@@ -135,6 +142,12 @@ class UpstreamClient:
 
         value: Any = response.json() if as_json else response.text
         log_upstream(self.source, url, response.status_code, latency_ms, "miss")
+        try:
+            self._validate(value)
+        except UpstreamError:
+            if entry is not None:
+                return FetchResult(entry.value, entry.cached_at, stale=True, from_cache=True)
+            raise
 
         ttl = self._effective_ttl(ttl_category, response.headers.get("Cache-Control"))
         if ttl > 0:

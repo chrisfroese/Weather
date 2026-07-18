@@ -9,12 +9,18 @@ from __future__ import annotations
 
 from typing import Any, ClassVar
 
-from app.upstream.base import FetchResult, UpstreamClient
+from app.upstream.base import FetchResult, UpstreamClient, UpstreamError
 
 
 class COOPSClient(UpstreamClient):
     source: ClassVar[str] = "coops"
     base_url: ClassVar[str] = "https://api.tidesandcurrents.noaa.gov"
+
+    def _validate(self, value: object) -> None:
+        # CO-OPS returns HTTP 200 with {"error": {"message": ...}} on failure
+        if isinstance(value, dict) and "error" in value:
+            message = value["error"].get("message", "unknown CO-OPS error")
+            raise UpstreamError(self.source, message)
 
     _COMMON: ClassVar[dict[str, str]] = {
         "time_zone": "lst_ldt",
