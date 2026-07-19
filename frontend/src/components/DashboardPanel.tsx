@@ -12,6 +12,7 @@ import AQIWidget from './widgets/AQIWidget'
 import LightningWidget from './widgets/LightningWidget'
 import StreamflowWidget from './widgets/StreamflowWidget'
 import TideWidget from './widgets/TideWidget'
+import FireWidget from './widgets/FireWidget'
 
 export default function DashboardPanel() {
   const { selected } = useLocationState()
@@ -29,6 +30,7 @@ export default function DashboardPanel() {
         <LightningWidget />
         <StreamflowWidget />
         <TideWidget />
+        <FireWidget />
         <div className="xl:col-span-2">
           <ForecastWidget />
         </div>

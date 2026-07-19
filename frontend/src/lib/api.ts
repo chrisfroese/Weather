@@ -293,6 +293,60 @@ export function tidesStations(): Promise<Envelope<TideStation[]>> {
   return apiGet('/tides/stations')
 }
 
+/* ---- Fires ---- */
+
+export interface FireHotspot {
+  latitude?: string
+  longitude?: string
+  frp?: string
+  confidence?: string
+  acq_date?: string
+  acq_time?: string
+}
+
+export interface FireIncident {
+  name?: string
+  type?: string
+  percent_contained?: number | null
+  acres?: number | null
+  discovered?: number | null
+  state?: string
+  lat?: number
+  lon?: number
+}
+
+export function fireHotspots(
+  west: number,
+  south: number,
+  east: number,
+  north: number,
+): Promise<Envelope<FireHotspot[]>> {
+  return apiGet('/fires/hotspots', {
+    west: west.toFixed(2),
+    south: south.toFixed(2),
+    east: east.toFixed(2),
+    north: north.toFixed(2),
+  })
+}
+
+export function fireIncidents(
+  west: number,
+  south: number,
+  east: number,
+  north: number,
+): Promise<Envelope<FireIncident[]>> {
+  return apiGet('/fires/incidents', {
+    west: west.toFixed(2),
+    south: south.toFixed(2),
+    east: east.toFixed(2),
+    north: north.toFixed(2),
+  })
+}
+
+export function fireAlerts(lat: number, lon: number): Promise<Envelope<AlertCollection>> {
+  return apiGet('/fires/alerts', coordParams(lat, lon))
+}
+
 export function tidesPredictions(
   station: string,
   interval: 'hilo' | 'h',

@@ -12,6 +12,7 @@ from app.upstream.coops import COOPSClient
 from app.upstream.epa_uv import EPAUVClient
 from app.upstream.firms import FIRMSClient
 from app.upstream.ncei import NCEIClient
+from app.upstream.nifc import NIFCClient
 from app.upstream.nominatim import NominatimClient
 from app.upstream.nwps import NWPSClient
 from app.upstream.nws import NWSClient
@@ -29,6 +30,7 @@ __all__ = [
     "FIRMSClient",
     "FetchResult",
     "NCEIClient",
+    "NIFCClient",
     "NWPSClient",
     "NWSClient",
     "NominatimClient",

@@ -23,6 +23,7 @@ from app.upstream import (
     EPAUVClient,
     FIRMSClient,
     NCEIClient,
+    NIFCClient,
     NominatimClient,
     NWPSClient,
     NWSClient,
@@ -55,6 +56,7 @@ class AppState:
     coops: COOPSClient
     swpc: SWPCClient
     firms: FIRMSClient
+    nifc: NIFCClient
     nominatim: NominatimClient
     glm_worker: GLMWorker | None = None
 
@@ -93,6 +95,7 @@ def build_state(settings: Settings) -> AppState:
         coops=COOPSClient(*args),
         swpc=SWPCClient(*args),
         firms=FIRMSClient(*args),
+        nifc=NIFCClient(*args),
         nominatim=NominatimClient(*args),
         glm_worker=GLMWorker(http) if settings.lightning_ingest else None,
     )

@@ -9,7 +9,15 @@ import { useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import type { FeatureCollection } from 'geojson'
 import { useQuery } from '@tanstack/react-query'
-import { airCurrent, alertsRegion, lightningFlashes, tidesStations, waterGages } from '../lib/api'
+import {
+  airCurrent,
+  alertsRegion,
+  fireHotspots,
+  fireIncidents,
+  lightningFlashes,
+  tidesStations,
+  waterGages,
+} from '../lib/api'
 import type { AlertFeature } from '../lib/api'
 import { SEVERITY_COLORS } from '../lib/alertColors'
 import { aqiCategory } from '../lib/aqi'
@@ -426,6 +434,123 @@ export default function MapView({ layers }: Props) {
     }
     map.setPaintProperty('tide-circles', 'circle-opacity', tidesConfig?.opacity ?? 0.9)
   }, [ready, stations, tidesConfig])
+
+  // Fires: FIRMS hotspot dots (sized by fire radiative power) + NIFC
+  // incident markers with detail popovers.
+  const firesConfig = layers.find((l) => l.id === 'fires')
+  const firesEnabled = firesConfig?.enabled ?? false
+  const { data: hotspots } = useQuery({
+    queryKey: ['fire-hotspots', Math.round(selected.lat), Math.round(selected.lon)],
+    queryFn: () =>
+      fireHotspots(selected.lon - 1.5, selected.lat - 1.5, selected.lon + 1.5, selected.lat + 1.5),
+    enabled: firesEnabled,
+    refetchInterval: 15 * 60 * 1000,
+    retry: false,
+  })
+  const { data: fireIncidentData } = useQuery({
+    queryKey: ['fire-incidents', Math.round(selected.lat), Math.round(selected.lon)],
+    queryFn: () =>
+      fireIncidents(selected.lon - 1.5, selected.lat - 1.5, selected.lon + 1.5, selected.lat + 1.5),
+    enabled: firesEnabled,
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  })
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    if (!firesEnabled) {
+      if (map.getLayer('fire-hotspot-circles')) {
+        map.removeLayer('fire-hotspot-circles')
+        map.removeSource('fire-hotspots')
+      }
+      if (map.getLayer('fire-incident-circles')) {
+        map.removeLayer('fire-incident-circles')
+        map.removeSource('fire-incidents')
+      }
+      return
+    }
+    const opacity = firesConfig?.opacity ?? 0.9
+
+    const hotspotFeatures: GeoJSON.Feature[] = (hotspots?.data ?? [])
+      .filter((h) => h.latitude && h.longitude)
+      .map((h) => ({
+        type: 'Feature',
+        properties: { frp: Number(h.frp ?? 0) },
+        geometry: {
+          type: 'Point',
+          coordinates: [Number(h.longitude), Number(h.latitude)],
+        },
+      }))
+    const hotspotCollection = {
+      type: 'FeatureCollection',
+      features: hotspotFeatures,
+    } as FeatureCollection
+    const hotspotSource = map.getSource('fire-hotspots') as maplibregl.GeoJSONSource | undefined
+    if (hotspotSource) {
+      hotspotSource.setData(hotspotCollection)
+    } else {
+      map.addSource('fire-hotspots', { type: 'geojson', data: hotspotCollection })
+      map.addLayer({
+        id: 'fire-hotspot-circles',
+        type: 'circle',
+        source: 'fire-hotspots',
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['get', 'frp'], 0, 3, 100, 9],
+          'circle-color': '#fb923c',
+          'circle-stroke-color': '#7c2d12',
+          'circle-stroke-width': 1,
+          'circle-opacity': opacity,
+        },
+      })
+    }
+
+    const incidentFeatures: GeoJSON.Feature[] = (fireIncidentData?.data ?? [])
+      .filter((f) => f.lat != null && f.lon != null)
+      .map((f) => ({
+        type: 'Feature',
+        properties: {
+          label: `${f.name ?? 'Incident'} — ${f.acres ?? '?'} acres, ${f.percent_contained ?? '?'}% contained`,
+        },
+        geometry: { type: 'Point', coordinates: [f.lon!, f.lat!] },
+      }))
+    const incidentCollection = {
+      type: 'FeatureCollection',
+      features: incidentFeatures,
+    } as FeatureCollection
+    const incidentSource = map.getSource('fire-incidents') as maplibregl.GeoJSONSource | undefined
+    if (incidentSource) {
+      incidentSource.setData(incidentCollection)
+    } else {
+      map.addSource('fire-incidents', { type: 'geojson', data: incidentCollection })
+      map.addLayer({
+        id: 'fire-incident-circles',
+        type: 'circle',
+        source: 'fire-incidents',
+        paint: {
+          'circle-radius': 8,
+          'circle-color': '#dc2626',
+          'circle-stroke-color': '#fef3c7',
+          'circle-stroke-width': 2,
+          'circle-opacity': opacity,
+        },
+      })
+      map.on('click', 'fire-incident-circles', (e) => {
+        const feature = e.features?.[0]
+        if (!feature) return
+        new maplibregl.Popup()
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<div style="color:#0f172a;font-size:12px;max-width:240px">🔥 ${escapeHtml(
+              String(feature.properties?.label ?? ''),
+            )}<br/><a href="https://inciweb.wildfire.gov/" target="_blank" rel="noreferrer">InciWeb incident info</a></div>`,
+          )
+          .addTo(map)
+      })
+    }
+    map.setPaintProperty('fire-hotspot-circles', 'circle-opacity', opacity)
+    map.setPaintProperty('fire-incident-circles', 'circle-opacity', opacity)
+  }, [ready, hotspots, fireIncidentData, firesConfig, firesEnabled])
 
   // Day/night terminator: computed locally (NOAA GML solar math), refreshed
   // every 5 minutes while enabled.
