@@ -20,6 +20,9 @@ export default function Layout() {
           <NavLink to="/" end className={navLinkClass}>
             Map
           </NavLink>
+          <NavLink to="/history" className={navLinkClass}>
+            History
+          </NavLink>
           <NavLink to="/sources" className={navLinkClass}>
             Sources
           </NavLink>

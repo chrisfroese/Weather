@@ -74,6 +74,7 @@ export interface NWSForecastPeriod {
   temperature: number
   temperatureUnit: string
   isDaytime: boolean
+  startTime?: string
   windSpeed?: string
   windDirection?: string
   shortForecast?: string
@@ -291,6 +292,39 @@ export function tidesNearest(lat: number, lon: number): Promise<Envelope<TideSta
 
 export function tidesStations(): Promise<Envelope<TideStation[]>> {
   return apiGet('/tides/stations')
+}
+
+/* ---- History ---- */
+
+export interface NCEIResults {
+  results?: { datatype?: string; date?: string; value?: number }[]
+}
+
+export interface ArchiveDailyPayload {
+  daily?: {
+    time?: string[]
+    temperature_2m_max?: (number | null)[]
+    temperature_2m_min?: (number | null)[]
+    precipitation_sum?: (number | null)[]
+  }
+}
+
+export function historyWeather(
+  lat: number,
+  lon: number,
+  start: string,
+  end: string,
+): Promise<Envelope<NCEIResults & ArchiveDailyPayload>> {
+  return apiGet('/history/weather', { ...coordParams(lat, lon), start, end })
+}
+
+export function historyNormals(
+  lat: number,
+  lon: number,
+  start: string,
+  end: string,
+): Promise<Envelope<NCEIResults>> {
+  return apiGet('/history/normals', { ...coordParams(lat, lon), start, end })
 }
 
 /* ---- Fires ---- */

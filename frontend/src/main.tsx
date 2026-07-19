@@ -8,6 +8,7 @@ import Layout from './Layout'
 import Home from './pages/Home'
 import Sources from './pages/Sources'
 import Admin from './pages/Admin'
+import History from './pages/History'
 import { LocationProvider } from './context/LocationContext'
 
 const queryClient = new QueryClient({
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <Home /> },
+      { path: 'history', element: <History /> },
       { path: 'sources', element: <Sources /> },
       { path: 'admin', element: <Admin /> },
     ],

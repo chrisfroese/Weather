@@ -28,6 +28,7 @@ from app.upstream import (
     NWPSClient,
     NWSClient,
     OpenMeteoAirClient,
+    OpenMeteoArchiveClient,
     OpenMeteoClient,
     SWPCClient,
     USGSWaterClient,
@@ -46,6 +47,7 @@ class AppState:
     nws: NWSClient
     open_meteo: OpenMeteoClient
     open_meteo_air: OpenMeteoAirClient
+    open_meteo_archive: OpenMeteoArchiveClient
     ncei: NCEIClient
     airnow: AirNowClient
     aqs: AQSClient
@@ -85,6 +87,7 @@ def build_state(settings: Settings) -> AppState:
         nws=NWSClient(*args),
         open_meteo=OpenMeteoClient(*args),
         open_meteo_air=OpenMeteoAirClient(*args),
+        open_meteo_archive=OpenMeteoArchiveClient(*args),
         ncei=NCEIClient(*args),
         airnow=AirNowClient(*args),
         aqs=AQSClient(*args),
