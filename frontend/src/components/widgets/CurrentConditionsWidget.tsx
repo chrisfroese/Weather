@@ -2,15 +2,14 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { weatherCurrent } from '../../lib/api'
-import { useLocationState } from '../../context/LocationContext'
+import type { Place } from '../../lib/location'
 import { formatPercent, formatTemp, formatWind } from '../../lib/units'
 import WidgetFrame from './WidgetFrame'
 
-export default function CurrentConditionsWidget() {
-  const { selected } = useLocationState()
+export default function CurrentConditionsWidget({ place }: { place: Place }) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ['weather-current', selected.lat, selected.lon],
-    queryFn: () => weatherCurrent(selected.lat, selected.lon),
+    queryKey: ['weather-current', place.lat, place.lon],
+    queryFn: () => weatherCurrent(place.lat, place.lon),
     refetchInterval: 5 * 60 * 1000,
   })
 

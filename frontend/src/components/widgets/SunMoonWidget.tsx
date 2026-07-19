@@ -5,7 +5,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { astroOneDay } from '../../lib/api'
-import { useLocationState } from '../../context/LocationContext'
+import type { Place } from '../../lib/location'
 import { sunTimes } from '../../lib/solar'
 import WidgetFrame from './WidgetFrame'
 
@@ -29,17 +29,16 @@ const utcClock = (d: Date | null) =>
     ? d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
     : '—'
 
-export default function SunMoonWidget() {
-  const { selected } = useLocationState()
+export default function SunMoonWidget({ place }: { place: Place }) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ['astro', selected.lat, selected.lon],
-    queryFn: () => astroOneDay(selected.lat, selected.lon),
+    queryKey: ['astro', place.lat, place.lon],
+    queryFn: () => astroOneDay(place.lat, place.lon),
     staleTime: 60 * 60 * 1000,
     retry: 1,
   })
 
   const astro = data?.data.properties?.data
-  const fallback = error ? sunTimes(new Date(), selected.lat, selected.lon) : null
+  const fallback = error ? sunTimes(new Date(), place.lat, place.lon) : null
 
   return (
     <WidgetFrame

@@ -13,7 +13,7 @@ import {
   YAxis,
 } from 'recharts'
 import { alertsActive, waterGages, waterSeries } from '../../lib/api'
-import { useLocationState } from '../../context/LocationContext'
+import type { Place } from '../../lib/location'
 import WidgetFrame from './WidgetFrame'
 
 const LINE = '#38bdf8' // single-series hue; identity carried by the title
@@ -35,9 +35,8 @@ function useNearestGage(lat: number, lon: number) {
   })
 }
 
-export default function StreamflowWidget() {
-  const { selected } = useLocationState()
-  const nearest = useNearestGage(selected.lat, selected.lon)
+export default function StreamflowWidget({ place }: { place: Place }) {
+  const nearest = useNearestGage(place.lat, place.lon)
   const gage = nearest.data?.gage
 
   const series = useQuery({
@@ -48,8 +47,8 @@ export default function StreamflowWidget() {
   })
 
   const alerts = useQuery({
-    queryKey: ['alerts-active', selected.lat, selected.lon],
-    queryFn: () => alertsActive(selected.lat, selected.lon),
+    queryKey: ['alerts-active', place.lat, place.lon],
+    queryFn: () => alertsActive(place.lat, place.lon),
     refetchInterval: 5 * 60 * 1000,
   })
 

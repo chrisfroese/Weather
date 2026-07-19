@@ -109,6 +109,17 @@ def test_normals_via_ncei() -> None:
     assert response.json()["data"]["results"][0]["datatype"] == "DLY-TMAX-NORMAL"
 
 
+def test_this_day_collects_prior_years() -> None:
+    override(open_meteo_archive=FakeArchive())
+    with TestClient(app) as client:
+        response = client.get("/history/this-day", params={"lat": 38.98, "lon": -76.94, "years": 3})
+    body = response.json()
+    assert len(body["data"]) == 3
+    years = [int(r["date"][:4]) for r in body["data"]]
+    assert years == sorted(years, reverse=True)
+    assert body["data"][0]["tmax_c"] == 30.5
+
+
 def test_streamflow_daily_values() -> None:
     override(usgs_water=FakeUSGS())
     with TestClient(app) as client:

@@ -71,6 +71,46 @@ async def normals(
     return envelope(result, "ncei", station=results[0].get("name"))
 
 
+@router.get("/this-day")
+async def this_day(
+    lat: Lat,
+    lon: Lon,
+    state: Annotated[AppState, Depends(get_state)],
+    years: Annotated[int, Query(ge=1, le=10)] = 5,
+) -> dict[str, Any]:
+    """Today's date in each of the prior N years ("this day in prior years").
+
+    One archive request per year; each is cached 24 h, so steady-state cost
+    is zero within a day.
+    """
+    from datetime import UTC, datetime
+
+    today = datetime.now(UTC).date()
+    rows: list[dict[str, Any]] = []
+    stale = False
+    for offset in range(1, years + 1):
+        year = today.year - offset
+        date = f"{year:04d}-{today.month:02d}-{today.day:02d}"
+        try:
+            result = await state.open_meteo_archive.daily(lat, lon, date, date)
+        except UpstreamError:
+            continue
+        daily = result.data.get("daily", {})
+        stale = stale or result.stale
+        rows.append(
+            {
+                "date": date,
+                "tmax_c": (daily.get("temperature_2m_max") or [None])[0],
+                "tmin_c": (daily.get("temperature_2m_min") or [None])[0],
+                "precip_mm": (daily.get("precipitation_sum") or [None])[0],
+            }
+        )
+    return {
+        "data": rows,
+        "meta": {"source": "open-meteo", "stale": stale, "from_cache": True, "cached_at": None},
+    }
+
+
 @router.get("/streamflow")
 async def streamflow(
     site: Annotated[str, Query(min_length=8, max_length=15, pattern=r"^\d+$")],

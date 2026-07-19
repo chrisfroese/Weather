@@ -4,7 +4,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { uvDaily } from '../../lib/api'
-import { useLocationState } from '../../context/LocationContext'
+import type { Place } from '../../lib/location'
 import WidgetFrame from './WidgetFrame'
 
 interface UVCategory {
@@ -24,11 +24,10 @@ export function uvCategory(index: number): UVCategory {
   return { label: 'Extreme', color: '#c084fc', advice: 'Avoid sun exposure where possible.' }
 }
 
-export default function UVWidget() {
-  const { selected } = useLocationState()
+export default function UVWidget({ place }: { place: Place }) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ['uv', selected.lat, selected.lon],
-    queryFn: () => uvDaily(selected.lat, selected.lon),
+    queryKey: ['uv', place.lat, place.lon],
+    queryFn: () => uvDaily(place.lat, place.lon),
     staleTime: 60 * 60 * 1000,
   })
 

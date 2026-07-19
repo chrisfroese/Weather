@@ -126,6 +126,10 @@ export function weatherForecast(lat: number, lon: number): Promise<Envelope<NWSF
   return apiGet('/weather/forecast', coordParams(lat, lon))
 }
 
+export function weatherForecastHourly(lat: number, lon: number): Promise<Envelope<NWSForecast>> {
+  return apiGet('/weather/forecast/hourly', coordParams(lat, lon))
+}
+
 export function alertsActive(lat: number, lon: number): Promise<Envelope<AlertCollection>> {
   return apiGet('/alerts/active', coordParams(lat, lon))
 }
@@ -325,6 +329,17 @@ export function historyNormals(
   end: string,
 ): Promise<Envelope<NCEIResults>> {
   return apiGet('/history/normals', { ...coordParams(lat, lon), start, end })
+}
+
+export interface ThisDayRow {
+  date: string
+  tmax_c: number | null
+  tmin_c: number | null
+  precip_mm: number | null
+}
+
+export function historyThisDay(lat: number, lon: number): Promise<Envelope<ThisDayRow[]>> {
+  return apiGet('/history/this-day', { ...coordParams(lat, lon), years: '5' })
 }
 
 /* ---- Fires ---- */

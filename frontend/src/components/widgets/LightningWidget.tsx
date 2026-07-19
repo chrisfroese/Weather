@@ -3,14 +3,13 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { lightningSummary } from '../../lib/api'
-import { useLocationState } from '../../context/LocationContext'
+import type { Place } from '../../lib/location'
 import WidgetFrame from './WidgetFrame'
 
-export default function LightningWidget() {
-  const { selected } = useLocationState()
+export default function LightningWidget({ place }: { place: Place }) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ['lightning-summary', selected.lat, selected.lon],
-    queryFn: () => lightningSummary(selected.lat, selected.lon),
+    queryKey: ['lightning-summary', place.lat, place.lon],
+    queryFn: () => lightningSummary(place.lat, place.lon),
     refetchInterval: 60 * 1000,
     retry: 1,
   })

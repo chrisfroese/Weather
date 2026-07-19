@@ -4,15 +4,14 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { airCurrent } from '../../lib/api'
-import { useLocationState } from '../../context/LocationContext'
+import type { Place } from '../../lib/location'
 import { aqiCategory } from '../../lib/aqi'
 import WidgetFrame from './WidgetFrame'
 
-export default function AQIWidget() {
-  const { selected } = useLocationState()
+export default function AQIWidget({ place }: { place: Place }) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ['air-current', selected.lat, selected.lon],
-    queryFn: () => airCurrent(selected.lat, selected.lon),
+    queryKey: ['air-current', place.lat, place.lon],
+    queryFn: () => airCurrent(place.lat, place.lon),
     refetchInterval: 5 * 60 * 1000,
   })
 

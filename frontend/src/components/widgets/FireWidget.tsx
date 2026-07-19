@@ -4,28 +4,27 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { fireAlerts, fireHotspots, fireIncidents } from '../../lib/api'
-import { useLocationState } from '../../context/LocationContext'
+import type { Place } from '../../lib/location'
 import WidgetFrame from './WidgetFrame'
 
-export default function FireWidget() {
-  const { selected } = useLocationState()
-  const bbox = [selected.lon - 1.5, selected.lat - 1.5, selected.lon + 1.5, selected.lat + 1.5] as const
+export default function FireWidget({ place }: { place: Place }) {
+  const bbox = [place.lon - 1.5, place.lat - 1.5, place.lon + 1.5, place.lat + 1.5] as const
 
   const hotspots = useQuery({
-    queryKey: ['fire-hotspots', Math.round(selected.lat), Math.round(selected.lon)],
+    queryKey: ['fire-hotspots', Math.round(place.lat), Math.round(place.lon)],
     queryFn: () => fireHotspots(...bbox),
     refetchInterval: 15 * 60 * 1000,
     retry: false,
   })
   const incidents = useQuery({
-    queryKey: ['fire-incidents', Math.round(selected.lat), Math.round(selected.lon)],
+    queryKey: ['fire-incidents', Math.round(place.lat), Math.round(place.lon)],
     queryFn: () => fireIncidents(...bbox),
     staleTime: 30 * 60 * 1000,
     retry: false,
   })
   const alerts = useQuery({
-    queryKey: ['fire-alerts', selected.lat, selected.lon],
-    queryFn: () => fireAlerts(selected.lat, selected.lon),
+    queryKey: ['fire-alerts', place.lat, place.lon],
+    queryFn: () => fireAlerts(place.lat, place.lon),
     refetchInterval: 5 * 60 * 1000,
   })
 

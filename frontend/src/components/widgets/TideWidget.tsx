@@ -13,17 +13,16 @@ import {
   YAxis,
 } from 'recharts'
 import { tidesNearest, tidesPredictions } from '../../lib/api'
-import { useLocationState } from '../../context/LocationContext'
+import type { Place } from '../../lib/location'
 import WidgetFrame from './WidgetFrame'
 
 const CURVE = '#38bdf8'
 
-export default function TideWidget() {
-  const { selected } = useLocationState()
+export default function TideWidget({ place }: { place: Place }) {
 
   const station = useQuery({
-    queryKey: ['tide-station', selected.lat, selected.lon],
-    queryFn: () => tidesNearest(selected.lat, selected.lon),
+    queryKey: ['tide-station', place.lat, place.lon],
+    queryFn: () => tidesNearest(place.lat, place.lon),
     staleTime: 60 * 60 * 1000,
     retry: false,
   })

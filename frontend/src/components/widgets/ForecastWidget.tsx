@@ -2,14 +2,13 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { weatherForecast } from '../../lib/api'
-import { useLocationState } from '../../context/LocationContext'
+import type { Place } from '../../lib/location'
 import WidgetFrame from './WidgetFrame'
 
-export default function ForecastWidget() {
-  const { selected } = useLocationState()
+export default function ForecastWidget({ place }: { place: Place }) {
   const { data, isLoading, error } = useQuery({
-    queryKey: ['weather-forecast', selected.lat, selected.lon],
-    queryFn: () => weatherForecast(selected.lat, selected.lon),
+    queryKey: ['weather-forecast', place.lat, place.lon],
+    queryFn: () => weatherForecast(place.lat, place.lon),
     refetchInterval: 30 * 60 * 1000,
   })
 

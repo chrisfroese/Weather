@@ -3,17 +3,16 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { alertsActive } from '../../lib/api'
-import { useLocationState } from '../../context/LocationContext'
+import type { Place } from '../../lib/location'
 import { severityColor } from '../../lib/alertColors'
 import { formatTimestamp } from '../../lib/units'
 import WidgetFrame from './WidgetFrame'
 
-export default function AlertsWidget() {
-  const { selected } = useLocationState()
+export default function AlertsWidget({ place }: { place: Place }) {
   const [expanded, setExpanded] = useState<string | null>(null)
   const { data, isLoading, error } = useQuery({
-    queryKey: ['alerts-active', selected.lat, selected.lon],
-    queryFn: () => alertsActive(selected.lat, selected.lon),
+    queryKey: ['alerts-active', place.lat, place.lon],
+    queryFn: () => alertsActive(place.lat, place.lon),
     refetchInterval: 5 * 60 * 1000,
   })
 
