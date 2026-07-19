@@ -9,6 +9,12 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-sky-600 focus:px-3 focus:py-1.5 focus:text-white"
+      >
+        Skip to content
+      </a>
       <header className="flex flex-wrap items-center gap-3 border-b border-slate-800 px-4 py-2">
         <h1 className="text-base font-semibold whitespace-nowrap">
           <NavLink to="/">🌦 Enviro Dashboard</NavLink>
@@ -31,7 +37,7 @@ export default function Layout() {
           </NavLink>
         </nav>
       </header>
-      <div className="flex-1">
+      <div id="main-content" className="flex-1">
         <Outlet />
       </div>
     </div>

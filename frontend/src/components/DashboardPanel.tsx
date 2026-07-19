@@ -1,7 +1,7 @@
 /** Widget dashboard: add/remove widgets, drag (or keyboard) reorder via
  * dnd-kit, per-widget location pinning, all persisted in localStorage. */
 
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import type { ComponentType } from 'react'
 import {
   DndContext,
@@ -35,17 +35,19 @@ import {
 } from '../lib/dashboard'
 import CurrentConditionsWidget from './widgets/CurrentConditionsWidget'
 import ForecastWidget from './widgets/ForecastWidget'
-import HourlyForecastWidget from './widgets/HourlyForecastWidget'
 import AlertsWidget from './widgets/AlertsWidget'
 import SunMoonWidget from './widgets/SunMoonWidget'
 import UVWidget from './widgets/UVWidget'
 import AQIWidget from './widgets/AQIWidget'
 import LightningWidget from './widgets/LightningWidget'
-import StreamflowWidget from './widgets/StreamflowWidget'
-import TideWidget from './widgets/TideWidget'
 import FireWidget from './widgets/FireWidget'
 import ThisDayWidget from './widgets/ThisDayWidget'
 import SensorsWidget from './widgets/SensorsWidget'
+
+// chart widgets pull in Recharts; lazy-load so it stays out of the main bundle
+const HourlyForecastWidget = lazy(() => import('./widgets/HourlyForecastWidget'))
+const StreamflowWidget = lazy(() => import('./widgets/StreamflowWidget'))
+const TideWidget = lazy(() => import('./widgets/TideWidget'))
 
 const WIDGET_COMPONENTS: Record<WidgetId, ComponentType<{ place: Place }>> = {
   current: CurrentConditionsWidget,
@@ -128,7 +130,15 @@ function SortableWidget({
         </span>
       </div>
       <div className="[&>section]:rounded-t-none">
-        <Widget place={place} />
+        <Suspense
+          fallback={
+            <section className="rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-slate-500">
+              Loading {label}…
+            </section>
+          }
+        >
+          <Widget place={place} />
+        </Suspense>
       </div>
     </div>
   )

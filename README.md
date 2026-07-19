@@ -85,6 +85,24 @@ Designed for a single-VPS deployment.
 | Types       | `mypy app`               | `npm run typecheck`      |
 | Tests       | `pytest`                 | `npm test`               |
 
+## Features
+
+- **Map** (MapLibre GL): toggleable, opacity-controlled layers — NWS alerts
+  (severity-colored), AQI, GLM lightning (rolling 60 min), streamflow gages
+  (NWPS flood status), tide stations, fire hotspots + NIFC incidents, local
+  sensors, day/night terminator. Click any feature for details + source link.
+- **Dashboard**: 13 widget types (conditions, forecasts, alerts, AQI, UV,
+  sun/moon, tides, streamflow, fires, lightning, prior-years, sensors) with
+  add/remove, drag-or-keyboard reorder, and per-widget location pinning —
+  all persisted locally.
+- **History** (`/history`): date-range comparison of observed daily
+  temperatures vs. long-term normals and the upcoming forecast.
+- **Sensor admin** (`/admin`, Basic Auth): register your own sensor
+  endpoints (HTTP-JSON or Prometheus in v1); the backend polls them and
+  exposes readings as a map layer + widget. Secrets encrypted at rest.
+- **Reliability**: server-side caching with per-source hard rate limits;
+  upstream outages serve the last cached data with a "cached from" badge.
+
 ## Data sources & attribution
 
 Every upstream API, its operating agency, and required attribution will be

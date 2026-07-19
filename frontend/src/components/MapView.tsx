@@ -88,7 +88,12 @@ export default function MapView({ layers }: Props) {
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    map.flyTo({ center: [selected.lon, selected.lat], zoom: 9 })
+    // respect prefers-reduced-motion: jump instead of animated fly
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      map.jumpTo({ center: [selected.lon, selected.lat], zoom: 9 })
+    } else {
+      map.flyTo({ center: [selected.lon, selected.lat], zoom: 9 })
+    }
     if (!markerRef.current) {
       markerRef.current = new maplibregl.Marker({ color: '#0ea5e9' })
         .setLngLat([selected.lon, selected.lat])
