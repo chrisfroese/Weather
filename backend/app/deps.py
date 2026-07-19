@@ -11,9 +11,11 @@ from pathlib import Path
 
 import httpx
 from fastapi import Request
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.cache import Cache, MemoryCache, RedisCache
 from app.config import Settings
+from app.db import make_engine, make_sessionmaker
 from app.lightning import GLMWorker
 from app.ratelimit import RateLimiter
 from app.upstream import (
@@ -60,6 +62,8 @@ class AppState:
     firms: FIRMSClient
     nifc: NIFCClient
     nominatim: NominatimClient
+    engine: AsyncEngine
+    sessions: async_sessionmaker  # type: ignore[type-arg]
     glm_worker: GLMWorker | None = None
 
 
@@ -77,6 +81,7 @@ def build_state(settings: Settings) -> AppState:
         RedisCache(settings.redis_url) if settings.redis_url else MemoryCache(FALLBACK_CACHE_FILE)
     )
     limiter = RateLimiter()
+    engine = make_engine(settings.database_url)
     args = (http, cache, limiter, settings)
 
     return AppState(
@@ -100,6 +105,8 @@ def build_state(settings: Settings) -> AppState:
         firms=FIRMSClient(*args),
         nifc=NIFCClient(*args),
         nominatim=NominatimClient(*args),
+        engine=engine,
+        sessions=make_sessionmaker(engine),
         glm_worker=GLMWorker(http) if settings.lightning_ingest else None,
     )
 

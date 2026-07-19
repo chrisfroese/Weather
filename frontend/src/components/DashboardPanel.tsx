@@ -45,6 +45,7 @@ import StreamflowWidget from './widgets/StreamflowWidget'
 import TideWidget from './widgets/TideWidget'
 import FireWidget from './widgets/FireWidget'
 import ThisDayWidget from './widgets/ThisDayWidget'
+import SensorsWidget from './widgets/SensorsWidget'
 
 const WIDGET_COMPONENTS: Record<WidgetId, ComponentType<{ place: Place }>> = {
   current: CurrentConditionsWidget,
@@ -59,6 +60,7 @@ const WIDGET_COMPONENTS: Record<WidgetId, ComponentType<{ place: Place }>> = {
   fires: FireWidget,
   lightning: LightningWidget,
   thisday: ThisDayWidget,
+  sensors: SensorsWidget,
 }
 
 function SortableWidget({

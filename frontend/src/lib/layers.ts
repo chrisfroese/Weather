@@ -15,6 +15,7 @@ export const DEFAULT_LAYERS: LayerConfig[] = [
   { id: 'streamflow', label: 'Streamflow gages', enabled: false, opacity: 0.9 },
   { id: 'tides', label: 'Tide stations', enabled: false, opacity: 0.9 },
   { id: 'fires', label: 'Fire hotspots & incidents', enabled: false, opacity: 0.9 },
+  { id: 'sensors', label: 'Local sensors', enabled: false, opacity: 0.9 },
   { id: 'terminator', label: 'Day/night terminator', enabled: false, opacity: 0.3 },
 ]
 

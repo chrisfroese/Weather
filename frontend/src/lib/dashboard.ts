@@ -16,6 +16,7 @@ export type WidgetId =
   | 'fires'
   | 'lightning'
   | 'thisday'
+  | 'sensors'
 
 export const WIDGET_LABELS: Record<WidgetId, string> = {
   current: 'Current conditions',
@@ -30,6 +31,7 @@ export const WIDGET_LABELS: Record<WidgetId, string> = {
   fires: 'Fires',
   lightning: 'Lightning',
   thisday: 'This day in prior years',
+  sensors: 'Local sensors',
 }
 
 export interface DashboardItem {

@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 
 from app.cache import RedisCache
 from app.config import get_settings
+from app.db import init_db
 from app.deps import AppState, build_state
 from app.obs import setup_logging
 from app.ratelimit import RateLimitExceeded
@@ -30,11 +31,13 @@ from app.routers import (
     geocode,
     history,
     lightning,
+    sensors,
     tides,
     uv,
     water,
     weather,
 )
+from app.sensor_poller import SensorPoller
 from app.upstream import UpstreamError
 
 settings = get_settings()
@@ -45,17 +48,21 @@ setup_logging(settings.log_level)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     state = build_state(settings)
     app.state.app_state = state
-    glm_task: asyncio.Task[None] | None = None
+    await init_db(state.engine)
+    tasks: list[asyncio.Task[None]] = []
     if state.glm_worker is not None:
-        glm_task = asyncio.create_task(state.glm_worker.run())
+        tasks.append(asyncio.create_task(state.glm_worker.run()))
+    poller = SensorPoller(state.sessions, state.http, settings)
+    tasks.append(asyncio.create_task(poller.run()))
     try:
         yield
     finally:
-        if glm_task is not None:
-            glm_task.cancel()
+        for task in tasks:
+            task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
-                await glm_task
+                await task
         await state.http.aclose()
+        await state.engine.dispose()
 
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
@@ -79,6 +86,8 @@ app.include_router(water.router)
 app.include_router(tides.router)
 app.include_router(fires.router)
 app.include_router(history.router)
+app.include_router(sensors.admin_router)
+app.include_router(sensors.public_router)
 
 
 @app.exception_handler(RateLimitExceeded)

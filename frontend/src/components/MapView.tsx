@@ -18,6 +18,7 @@ import {
   tidesStations,
   waterGages,
 } from '../lib/api'
+import { sensorsPublic } from '../lib/sensors'
 import type { AlertFeature } from '../lib/api'
 import { SEVERITY_COLORS } from '../lib/alertColors'
 import { aqiCategory } from '../lib/aqi'
@@ -551,6 +552,74 @@ export default function MapView({ layers }: Props) {
     map.setPaintProperty('fire-hotspot-circles', 'circle-opacity', opacity)
     map.setPaintProperty('fire-incident-circles', 'circle-opacity', opacity)
   }, [ready, hotspots, fireIncidentData, firesConfig, firesEnabled])
+
+  // Local sensors: markers with latest readings from the user's endpoints.
+  const sensorsConfig = layers.find((l) => l.id === 'sensors')
+  const { data: sensors } = useQuery({
+    queryKey: ['sensors'],
+    queryFn: sensorsPublic,
+    enabled: sensorsConfig?.enabled ?? false,
+    refetchInterval: 60 * 1000,
+    retry: false,
+  })
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    if (!(sensorsConfig?.enabled ?? false)) {
+      if (map.getLayer('sensor-circles')) {
+        map.removeLayer('sensor-circles')
+        map.removeSource('sensors')
+      }
+      return
+    }
+    const features: GeoJSON.Feature[] = (sensors ?? []).map((sensor) => ({
+      type: 'Feature',
+      properties: {
+        label: `${sensor.name} (${sensor.sensor_type}) — ${
+          sensor.last_reading
+            ? Object.entries(sensor.last_reading)
+                .filter(([k]) => k !== '_ts')
+                .map(([k, v]) => `${k}: ${String(v)}`)
+                .join(', ')
+            : 'no data yet'
+        }`,
+      },
+      geometry: { type: 'Point', coordinates: [sensor.lon, sensor.lat] },
+    }))
+    const collection = { type: 'FeatureCollection', features } as FeatureCollection
+    const source = map.getSource('sensors') as maplibregl.GeoJSONSource | undefined
+    if (source) {
+      source.setData(collection)
+    } else {
+      map.addSource('sensors', { type: 'geojson', data: collection })
+      map.addLayer({
+        id: 'sensor-circles',
+        type: 'circle',
+        source: 'sensors',
+        paint: {
+          'circle-radius': 7,
+          'circle-color': '#a3e635',
+          'circle-stroke-color': '#1a2e05',
+          'circle-stroke-width': 1.5,
+          'circle-opacity': sensorsConfig?.opacity ?? 0.9,
+        },
+      })
+      map.on('click', 'sensor-circles', (e) => {
+        const feature = e.features?.[0]
+        if (!feature) return
+        new maplibregl.Popup()
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<div style="color:#0f172a;font-size:12px;max-width:240px">📡 ${escapeHtml(
+              String(feature.properties?.label ?? ''),
+            )}</div>`,
+          )
+          .addTo(map)
+      })
+    }
+    map.setPaintProperty('sensor-circles', 'circle-opacity', sensorsConfig?.opacity ?? 0.9)
+  }, [ready, sensors, sensorsConfig])
 
   // Day/night terminator: computed locally (NOAA GML solar math), refreshed
   // every 5 minutes while enabled.
