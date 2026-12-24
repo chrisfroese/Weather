@@ -8,6 +8,9 @@ Stores local sensor source configuration; secrets are encrypted at rest
 
 from __future__ import annotations
 
+from pathlib import Path
+from urllib.parse import urlparse
+
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -36,7 +39,23 @@ class SensorSource(Base):
     last_error: Mapped[str | None] = mapped_column(default=None)
 
 
+def _ensure_sqlite_dir(database_url: str) -> None:
+    """Create the parent directory of a file-based SQLite DB if it's missing.
+
+    SQLite refuses to create missing parent directories itself, so a fresh
+    checkout fails on startup unless this runs first.
+    """
+    scheme = urlparse(database_url).scheme
+    if "sqlite" not in scheme:
+        return
+    raw_path = database_url.partition("///")[2]
+    if not raw_path or raw_path == ":memory:":
+        return
+    Path(raw_path).parent.mkdir(parents=True, exist_ok=True)
+
+
 def make_engine(database_url: str) -> AsyncEngine:
+    _ensure_sqlite_dir(database_url)
     return create_async_engine(database_url)
 
 
