@@ -52,9 +52,8 @@ export default function FireWidget({ place }: { place: Place }) {
           </div>
         )}
         <p>
-          🛰{' '}
           {firmsMissingKey ? (
-            <span className="text-slate-500">
+            <span className="text-slate-400">
               Hotspots need a free NASA FIRMS key — set FIRMS_MAP_KEY in .env.
             </span>
           ) : hotspotCount != null ? (
@@ -66,12 +65,12 @@ export default function FireWidget({ place }: { place: Place }) {
           )}
         </p>
         {incidentList.length === 0 ? (
-          <p className="text-slate-500">No active wildland fire incidents within ~150 km.</p>
+          <p className="text-slate-400">No active wildland fire incidents within ~150 km.</p>
         ) : (
           <ul className="space-y-1 text-xs">
             {incidentList.slice(0, 5).map((incident) => (
               <li key={`${incident.name}-${incident.lat}`} className="rounded border border-slate-700 p-2">
-                <p className="font-medium text-slate-200">🔥 {incident.name}</p>
+                <p className="font-medium text-slate-200">{incident.name}</p>
                 <p className="text-slate-400">
                   {incident.acres != null ? `${incident.acres} acres` : 'size unknown'}
                   {incident.percent_contained != null

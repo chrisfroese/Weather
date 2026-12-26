@@ -1,9 +1,29 @@
-/** 7-day forecast widget. Data: NWS gridpoint forecast, Open-Meteo daily fallback. */
+/** 7-day forecast: one row per day with the low-high range drawn on a scale
+ * shared by the whole week. Data: NWS gridpoint forecast, Open-Meteo daily
+ * fallback. */
 
 import { useQuery } from '@tanstack/react-query'
 import { weatherForecast } from '../../lib/api'
+import { forecastDays, type ForecastDay } from '../../lib/forecast'
 import type { Place } from '../../lib/location'
+import { cToF } from '../../lib/units'
+import RangeBar from '../charts/RangeBar'
 import WidgetFrame from './WidgetFrame'
+
+function fromOpenMeteo(daily: Record<string, (number | string)[]>): ForecastDay[] {
+  const fahrenheit = (v: number | string | undefined) => (v == null ? null : Math.round(cToF(Number(v))))
+  return (daily.time ?? []).map((day, i) => ({
+    key: String(day),
+    name: new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' }),
+    high: fahrenheit(daily.temperature_2m_max?.[i]),
+    low: fahrenheit(daily.temperature_2m_min?.[i]),
+    summary: '',
+    precipChance: null,
+    wetterAtNight: false,
+  }))
+}
+
+const degrees = (v: number | null) => (v == null ? '–' : `${v}°`)
 
 export default function ForecastWidget({ place }: { place: Place }) {
   const { data, isLoading, error } = useQuery({
@@ -13,50 +33,56 @@ export default function ForecastWidget({ place }: { place: Place }) {
   })
 
   const periods = data?.data.properties?.periods ?? []
-  const daily = data?.data.daily
+  const days = periods.length > 0 ? forecastDays(periods) : fromOpenMeteo(data?.data.daily ?? {})
+  const temps = days.flatMap((d) => [d.low, d.high]).filter((t) => t != null)
+  const min = Math.min(...temps)
+  const max = Math.max(...temps)
 
   return (
     <WidgetFrame
       title="7-day forecast"
+      subtitle="Low to high, °F, and chance of precipitation"
       meta={data?.meta}
       isLoading={isLoading}
       error={error as Error | null}
     >
-      {periods.length > 0 && (
-        <ol className="divide-y divide-slate-800">
-          {periods.slice(0, 14).map((p) => (
-            <li key={p.number} className="flex items-center gap-2 py-1.5">
-              {p.icon && (
-                <img src={p.icon} alt="" width={28} height={28} className="rounded" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-slate-200">
-                  <span className="font-medium">{p.name}</span>{' '}
-                  <span className="text-slate-400">{p.shortForecast}</span>
-                </p>
-              </div>
-              <span className={p.isDaytime ? 'font-semibold' : 'text-slate-400'}>
-                {p.temperature}°{p.temperatureUnit}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-      {periods.length === 0 && daily && (
-        <ol className="divide-y divide-slate-800">
-          {(daily.time as string[] | undefined)?.map((day, i) => (
-            <li key={day} className="flex justify-between py-1.5">
-              <span>{new Date(day).toLocaleDateString(undefined, { weekday: 'long' })}</span>
-              <span>
-                {Math.round(Number((daily.temperature_2m_min as number[])[i]))}° /{' '}
-                <span className="font-semibold">
-                  {Math.round(Number((daily.temperature_2m_max as number[])[i]))}°C
+      {days.length === 0 && <p className="text-slate-400">No forecast for this location.</p>}
+      <ol>
+        {days.map((d) => (
+          <li
+            key={d.key}
+            className="flex items-center gap-2.5 border-t border-slate-800 py-1.5 first:border-t-0"
+          >
+            {d.icon && <img src={d.icon} alt="" width={32} height={32} className="rounded" />}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate font-medium text-slate-100">{d.name}</span>
+                <span className="w-7 text-right tabular-nums text-slate-400">
+                  <span className="sr-only">Low </span>
+                  {degrees(d.low)}
                 </span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
+                <span className="w-[30%] shrink-0">
+                  <RangeBar low={d.low} high={d.high} min={min} max={max} />
+                </span>
+                <span className="w-7 text-right font-semibold tabular-nums text-slate-50">
+                  <span className="sr-only">High </span>
+                  {degrees(d.high)}
+                </span>
+              </div>
+              {(d.summary || (d.precipChance ?? 0) >= 5) && (
+                <p className="flex justify-between gap-2 text-xs text-slate-400">
+                  <span className="truncate" title={d.summary}>{d.summary}</span>
+                  {(d.precipChance ?? 0) >= 5 && (
+                    <span className="shrink-0 text-slate-300">
+                      {d.precipChance}%{d.wetterAtNight ? ' overnight' : ''}
+                    </span>
+                  )}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
     </WidgetFrame>
   )
 }

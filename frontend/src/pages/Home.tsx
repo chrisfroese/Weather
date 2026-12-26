@@ -18,8 +18,8 @@ export default function Home() {
   }
 
   return (
-    <div className="grid h-full grid-cols-1 lg:grid-cols-[3fr_2fr]">
-      <section aria-label="Interactive map" className="relative h-[50vh] lg:h-[calc(100vh-49px)]">
+    <div className="grid grid-cols-1 lg:h-full lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
+      <section aria-label="Interactive map" className="relative h-[45vh] lg:h-full">
         <LayerPanel layers={layers} onChange={handleLayersChange} />
         <Suspense
           fallback={
@@ -33,7 +33,7 @@ export default function Home() {
       </section>
       <section
         aria-label="Dashboard widgets"
-        className="overflow-y-auto border-t border-slate-800 lg:h-[calc(100vh-49px)] lg:border-l lg:border-t-0"
+        className="border-t border-slate-800 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-t-0"
       >
         <DashboardPanel />
       </section>

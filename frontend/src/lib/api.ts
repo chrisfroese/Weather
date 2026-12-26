@@ -167,9 +167,13 @@ export interface OpenMeteoUV {
   daily?: { time?: string[]; uv_index_max?: number[] }
 }
 
-export function astroOneDay(lat: number, lon: number): Promise<Envelope<USNOOneDay>> {
-  const tz = String(-new Date().getTimezoneOffset() / 60)
-  return apiGet('/astro/oneday', { ...coordParams(lat, lon), tz })
+/** `tzHours` is the offset from UTC that times are returned in. */
+export function astroOneDay(
+  lat: number,
+  lon: number,
+  tzHours: number,
+): Promise<Envelope<USNOOneDay>> {
+  return apiGet('/astro/oneday', { ...coordParams(lat, lon), tz: String(tzHours) })
 }
 
 export function uvDaily(lat: number, lon: number): Promise<Envelope<EPAUVDaily[] | OpenMeteoUV>> {

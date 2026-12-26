@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { alertsActive } from '../../lib/api'
 import type { Place } from '../../lib/location'
 import { severityColor } from '../../lib/alertColors'
-import { formatTimestamp } from '../../lib/units'
+import { stampDayTime } from '../../lib/placeTime'
 import WidgetFrame from './WidgetFrame'
 
 export default function AlertsWidget({ place }: { place: Place }) {
@@ -25,7 +25,7 @@ export default function AlertsWidget({ place }: { place: Place }) {
       isLoading={isLoading}
       error={error as Error | null}
     >
-      {features.length === 0 && <p className="text-slate-500">No active alerts for this location.</p>}
+      {features.length === 0 && <p className="text-slate-400">No active alerts for this location.</p>}
       <ul className="space-y-2">
         {features.map((f, index) => {
           const p = f.properties
@@ -47,14 +47,15 @@ export default function AlertsWidget({ place }: { place: Place }) {
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{p.event}</span>{' '}
                   <span className="text-xs text-slate-400">({p.severity ?? 'Unknown'})</span>
-                  <span className="block truncate text-xs text-slate-400">{p.headline}</span>
+                  <span className="block text-xs text-slate-300">
+                    Until {stampDayTime(p.ends ?? p.expires)}
+                  </span>
                 </span>
               </button>
               {isOpen && (
                 <div className="space-y-1 border-t border-slate-700 px-2 py-2 text-xs text-slate-300">
-                  <p className="text-slate-400">
-                    {p.areaDesc} · until {formatTimestamp(p.ends ?? p.expires)}
-                  </p>
+                  <p className="font-medium">{p.headline}</p>
+                  <p className="text-slate-400">{p.areaDesc}</p>
                   <p className="whitespace-pre-line">{p.description}</p>
                   {p.instruction && (
                     <p className="whitespace-pre-line font-medium">{p.instruction}</p>

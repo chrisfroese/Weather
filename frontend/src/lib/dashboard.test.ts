@@ -3,10 +3,11 @@ import {
   addWidget,
   defaultDashboard,
   loadDashboard,
-  moveWidget,
+  placeWidget,
   removeWidget,
   saveDashboard,
   togglePin,
+  withColumns,
 } from './dashboard'
 
 function memoryStorage() {
@@ -56,11 +57,31 @@ describe('dashboard state', () => {
     expect(items[0].pinned).toBeNull()
   })
 
-  it('moveWidget reorders', () => {
+  it('gives layouts saved before columns existed a balanced column each', () => {
+    const storage = memoryStorage()
+    const legacy = defaultDashboard().map(({ column: _column, ...rest }) => rest)
+    storage.setItem('weather.dashboard', JSON.stringify(legacy))
+    const items = loadDashboard(storage)
+    expect(items.map((i) => i.instanceId)).toEqual(legacy.map((i) => i.instanceId))
+    expect(new Set(items.map((i) => i.column))).toEqual(new Set([0, 1]))
+  })
+
+  it('keeps remaining panels in their column when one is removed', () => {
     const items = defaultDashboard()
-    const moved = moveWidget(items, 0, 2)
-    expect(moved[2].instanceId).toBe(items[0].instanceId)
-    expect(moved).toHaveLength(items.length)
+    const after = withColumns(removeWidget(items, items[0].instanceId))
+    expect(after).toEqual(items.slice(1))
+  })
+
+  it('placeWidget drops beside a target, or last in an empty spot', () => {
+    const items = defaultDashboard()
+    const [a, b, c] = items.map((i) => i.instanceId)
+    const ids = (list: typeof items) => list.map((i) => i.instanceId)
+    const after = placeWidget(items, a, 1, c, 'after')
+    expect(ids(after).slice(0, 3)).toEqual([b, c, a])
+    expect(after[2].column).toBe(1)
+    expect(ids(placeWidget(items, c, 0, a, 'before')).slice(0, 3)).toEqual([c, a, b])
+    expect(ids(placeWidget(items, a, 0, null)).at(-1)).toBe(a)
+    expect(placeWidget(items, a, 1, a)).toBe(items)
   })
 
   it('ignores corrupt storage', () => {
