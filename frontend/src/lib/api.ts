@@ -180,11 +180,12 @@ export function uvDaily(lat: number, lon: number): Promise<Envelope<EPAUVDaily[]
 
 export interface AirNowObservation {
   ParameterName?: string
-  AQI?: number
-  Category?: { Number?: number; Name?: string }
+  AQI?: number | null
+  Category?: { Name?: string }
   ReportingArea?: string
-  Latitude?: number
-  Longitude?: number
+  SiteName?: string
+  Latitude?: number | null
+  Longitude?: number | null
 }
 
 export interface OpenMeteoAir {

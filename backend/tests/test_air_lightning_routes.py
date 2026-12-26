@@ -21,7 +21,7 @@ class FakeAirNow:
     def __init__(self, broken: bool) -> None:
         self.broken = broken
 
-    async def current_observations(self, lat: float, lon: float, distance: int = 25) -> FetchResult:
+    async def current_observations(self, lat: float, lon: float) -> FetchResult:
         if self.broken:
             raise UpstreamError("airnow", "AIRNOW_API_KEY is not configured")
         return ok([{"ParameterName": "PM2.5", "AQI": 42, "Category": {"Name": "Good"}}])
