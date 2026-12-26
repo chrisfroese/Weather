@@ -41,6 +41,21 @@ class Settings(BaseSettings):
     # GLM lightning ingest worker (downloads GOES GLM files continuously).
     lightning_ingest: bool = True
 
+    def secret_values(self) -> list[str]:
+        """Configured secrets, for redaction from log output."""
+        return [
+            value
+            for value in (
+                self.ncei_cdo_token,
+                self.airnow_api_key,
+                self.firms_map_key,
+                self.aqs_key,
+                self.admin_password,
+                self.sensor_secret_key,
+            )
+            if value
+        ]
+
     @property
     def nws_user_agent(self) -> str:
         """User-Agent required by api.weather.gov.

@@ -25,7 +25,7 @@ import httpx
 
 from app.cache import TTL, Cache
 from app.config import Settings
-from app.obs import log_upstream
+from app.obs import describe_http_error, log_upstream
 from app.ratelimit import RateLimiter, RateLimitExceeded
 
 _MAX_AGE_RE = re.compile(r"max-age=(\d+)")
@@ -138,7 +138,8 @@ class UpstreamClient:
             log_upstream(self.source, url, status, latency_ms, "miss")
             if entry is not None:
                 return FetchResult(entry.value, entry.cached_at, stale=True, from_cache=True)
-            raise UpstreamError(self.source, str(exc), status) from exc
+            # "from None": the httpx error's message has the full URL, key included
+            raise UpstreamError(self.source, describe_http_error(exc), status) from None
 
         value: Any = response.json() if as_json else response.text
         log_upstream(self.source, url, response.status_code, latency_ms, "miss")

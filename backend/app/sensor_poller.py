@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.config import Settings
 from app.crypto import SecretsUnavailable, decrypt_json
 from app.db import SensorSource
+from app.obs import describe_http_error
 
 logger = logging.getLogger("sensors")
 
@@ -106,7 +107,7 @@ async def poll_sensor(
         response = await http.get(sensor.endpoint_url, headers=auth_headers(auth), timeout=15.0)
         response.raise_for_status()
     except httpx.HTTPError as exc:
-        return None, f"request failed: {exc}"
+        return None, f"request failed: {describe_http_error(exc)}"
 
     reading: dict[str, Any] = {}
     if sensor.protocol == "http_json":

@@ -1,13 +1,13 @@
 /** API client for sensor endpoints: public data + Basic-Auth admin CRUD.
  * Admin credentials live in sessionStorage only (never localStorage). */
 
-export interface Sensor {
+/** Sensor as served without auth; the endpoint URL may embed credentials. */
+export interface PublicSensor {
   id: number
   name: string
   sensor_type: string
   lat: number
   lon: number
-  endpoint_url: string
   protocol: string
   poll_interval_seconds: number
   has_auth: boolean
@@ -16,6 +16,10 @@ export interface Sensor {
   last_reading: Record<string, unknown> | null
   last_polled_at: number | null
   last_error: string | null
+}
+
+export interface Sensor extends PublicSensor {
+  endpoint_url: string
 }
 
 export interface SensorInput {
@@ -72,10 +76,10 @@ async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return response.status === 204 ? (undefined as T) : ((await response.json()) as T)
 }
 
-export const sensorsPublic = async (): Promise<Sensor[]> => {
+export const sensorsPublic = async (): Promise<PublicSensor[]> => {
   const response = await fetch('/api/sensors')
   if (!response.ok) throw new Error(String(response.status))
-  return (await response.json()) as Sensor[]
+  return (await response.json()) as PublicSensor[]
 }
 
 export const adminListSensors = () => adminFetch<Sensor[]>('/admin/sensors')
