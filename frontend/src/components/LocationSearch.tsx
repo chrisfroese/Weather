@@ -8,6 +8,10 @@ import { formatCoords } from '../lib/coords'
 import type { Place } from '../lib/location'
 import { useLocationState } from '../context/LocationContext'
 
+// The backend hard-limits Nominatim to 1 request/s (its usage policy) and
+// answers 429 beyond that, so searches must be spaced more than 1s apart.
+const SEARCH_DEBOUNCE_MS = 1100
+
 function useDebounced<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value)
   useEffect(() => {
@@ -23,7 +27,7 @@ export default function LocationSearch() {
   const [open, setOpen] = useState(false)
   const [geoError, setGeoError] = useState<string | null>(null)
   const [locating, setLocating] = useState(false)
-  const debouncedQuery = useDebounced(query.trim(), 350)
+  const debouncedQuery = useDebounced(query.trim(), SEARCH_DEBOUNCE_MS)
   const rootRef = useRef<HTMLDivElement>(null)
   const listId = useId()
 
