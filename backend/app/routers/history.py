@@ -25,6 +25,10 @@ Lon = Annotated[float, Query(ge=-180, le=180)]
 DateStr = Annotated[str, Query(pattern=r"^\d{4}-\d{2}-\d{2}$")]
 
 
+def _has_temperatures(data: dict[str, Any]) -> bool:
+    return any(row.get("datatype") in ("TMAX", "TMIN") for row in data.get("results") or [])
+
+
 @router.get("/weather")
 async def weather(
     lat: Lat, lon: Lon, start: DateStr, end: DateStr, state: Annotated[AppState, Depends(get_state)]
@@ -32,8 +36,10 @@ async def weather(
     """Daily max/min temperature + precipitation for a range.
 
     NCEI GHCND (nearest station) when a token is configured; Open-Meteo
-    ERA5 otherwise.
+    ERA5 otherwise, or when that station has no temperatures for the range
+    (many GHCND stations are volunteer rain gauges).
     """
+    station_response: dict[str, Any] | None = None
     if state.settings.ncei_cdo_token:
         try:
             stations = await state.ncei.stations(
@@ -49,10 +55,17 @@ async def weather(
                     station_id=station_id,
                     datatype_ids=["TMAX", "TMIN", "PRCP"],
                 )
-                return envelope(result, "ncei", station=results[0].get("name"))
+                station_response = envelope(result, "ncei", station=results[0].get("name"))
+                if _has_temperatures(result.data):
+                    return station_response
         except UpstreamError:
             pass  # fall through to the archive fallback
-    result = await state.open_meteo_archive.daily(lat, lon, start, end)
+    try:
+        result = await state.open_meteo_archive.daily(lat, lon, start, end)
+    except UpstreamError:
+        if station_response is None:
+            raise
+        return station_response  # whatever the station had beats an error
     return envelope(result, "open-meteo")
 
 
