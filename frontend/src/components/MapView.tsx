@@ -19,28 +19,86 @@ import {
   waterGages,
 } from '../lib/api'
 import { sensorsPublic } from '../lib/sensors'
-import type { AlertFeature } from '../lib/api'
-import { SEVERITY_COLORS } from '../lib/alertColors'
-import { aqiCategory } from '../lib/aqi'
+import { SEVERITY_COLORS, bySeverity } from '../lib/alertColors'
+import { aqiCategory, pollutantName } from '../lib/aqi'
+import { FLOOD_COLORS } from '../lib/flood'
 import type { LayerConfig } from '../lib/layers'
 import { nightPolygon } from '../lib/solar'
 import { useLocationState } from '../context/LocationContext'
+import MapPopup from './map/MapPopup'
+import PopupContent, { type AirStation, type PopupTarget } from './map/popupContent'
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
 
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+/** Clickable layers. Points win over the alert areas beneath them. */
+const POINT_LAYERS = [
+  'aqi-circles',
+  'lightning-circles',
+  'gage-circles',
+  'tide-circles',
+  'fire-hotspot-circles',
+  'fire-incident-circles',
+  'sensor-circles',
+]
+const AREA_LAYER = 'alerts-fill'
 
-function alertPopupHtml(feature: AlertFeature): string {
-  const p = feature.properties
-  const link = p['@id']
-  return `
-    <div style="max-width:260px;color:#0f172a;font-size:12px">
-      <strong>${escapeHtml(p.event ?? 'Alert')}</strong>
-      <span> (${escapeHtml(p.severity ?? 'Unknown')})</span>
-      <p style="margin:4px 0">${escapeHtml(p.headline ?? '')}</p>
-      ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noreferrer">Details at weather.gov</a>` : ''}
-    </div>`
+/** Slack around the pointer, px, so small dots are easy to hit. */
+const HIT_SLACK = 5
+
+/** Which layer toggle each popup belongs to. */
+const POPUP_LAYER: Record<PopupTarget['kind'], string> = {
+  alerts: 'alerts',
+  aqi: 'aqi',
+  lightning: 'lightning',
+  streamflow: 'streamflow',
+  tides: 'tides',
+  fires: 'fires',
+  hotspot: 'fires',
+  sensors: 'sensors',
+}
+
+interface OpenPopup {
+  target: PopupTarget
+  lngLat: [number, number]
+}
+
+/** GeoJSON properties are flattened by MapLibre, so the popup's data rides
+ * along as one JSON string. */
+const popupProperty = (target: PopupTarget) => ({ popup: JSON.stringify(target) })
+
+function popupAt(map: maplibregl.Map, e: maplibregl.MapMouseEvent): OpenPopup | null {
+  const present = (id: string) => map.getLayer(id) !== undefined
+  const { x, y } = e.point
+  const points = map.queryRenderedFeatures(
+    [
+      [x - HIT_SLACK, y - HIT_SLACK],
+      [x + HIT_SLACK, y + HIT_SLACK],
+    ],
+    { layers: POINT_LAYERS.filter(present) },
+  )
+  if (points.length > 0) {
+    const distance = (f: maplibregl.MapGeoJSONFeature) => {
+      const p = map.project((f.geometry as GeoJSON.Point).coordinates as [number, number])
+      return Math.hypot(p.x - x, p.y - y)
+    }
+    const nearest = points.reduce((a, b) => (distance(b) < distance(a) ? b : a))
+    return {
+      target: JSON.parse(String(nearest.properties.popup)) as PopupTarget,
+      lngLat: (nearest.geometry as GeoJSON.Point).coordinates as [number, number],
+    }
+  }
+  if (!present(AREA_LAYER)) return null
+  // an alert split across map tiles is returned once per tile
+  const alerts = new Map(
+    map
+      .queryRenderedFeatures(e.point, { layers: [AREA_LAYER] })
+      .map((f) => [f.properties['@id'] ?? f.properties.headline, f.properties]),
+  )
+  if (alerts.size === 0) return null
+  return {
+    target: { kind: 'alerts', data: [...alerts.values()].sort(bySeverity) },
+    lngLat: e.lngLat.toArray(),
+  }
 }
 
 interface Props {
@@ -52,6 +110,8 @@ export default function MapView({ layers }: Props) {
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markerRef = useRef<maplibregl.Marker | null>(null)
   const [ready, setReady] = useState(false)
+  const [map, setMap] = useState<maplibregl.Map | null>(null)
+  const [popup, setPopup] = useState<OpenPopup | null>(null)
   const { selected } = useLocationState()
 
   const alertsConfig = layers.find((l) => l.id === 'alerts')
@@ -74,12 +134,20 @@ export default function MapView({ layers }: Props) {
     })
     map.addControl(new maplibregl.NavigationControl(), 'top-right')
     map.on('load', () => setReady(true))
+    // one handler for every layer, so overlapping layers open one popup
+    map.on('click', (e) => setPopup(popupAt(map, e)))
+    map.on('mousemove', (e) => {
+      map.getCanvas().style.cursor = popupAt(map, e) ? 'pointer' : ''
+    })
     mapRef.current = map
+    setMap(map)
     return () => {
       map.remove()
       mapRef.current = null
       markerRef.current = null
       setReady(false)
+      setMap(null)
+      setPopup(null)
     }
     // initial center only; later moves handled below
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,7 +171,7 @@ export default function MapView({ layers }: Props) {
     }
   }, [selected])
 
-  // Alerts layer: color-coded fill by severity, click popover with source link.
+  // Alerts layer: color-coded fill by severity.
   useEffect(() => {
     const map = mapRef.current
     if (!map || !ready) return
@@ -149,20 +217,6 @@ export default function MapView({ layers }: Props) {
         source: 'alerts',
         paint: { 'line-color': colorExpr, 'line-width': 1.5 },
       })
-      map.on('click', 'alerts-fill', (e) => {
-        const feature = e.features?.[0]
-        if (!feature) return
-        new maplibregl.Popup()
-          .setLngLat(e.lngLat)
-          .setHTML(alertPopupHtml(feature as unknown as AlertFeature))
-          .addTo(map)
-      })
-      map.on('mouseenter', 'alerts-fill', () => {
-        map.getCanvas().style.cursor = 'pointer'
-      })
-      map.on('mouseleave', 'alerts-fill', () => {
-        map.getCanvas().style.cursor = ''
-      })
     }
     map.setPaintProperty('alerts-fill', 'fill-opacity', alertsConfig?.opacity ?? 0.35)
   }, [ready, alerts, alertsConfig])
@@ -191,16 +245,30 @@ export default function MapView({ layers }: Props) {
     const features: GeoJSON.Feature[] = []
     if (air) {
       if (Array.isArray(air.data)) {
+        // one marker per station, however many pollutants it reports
+        const stations = new Map<string, AirStation & { at: [number, number] }>()
         for (const o of air.data) {
           if (o.Latitude == null || o.Longitude == null || o.AQI == null) continue
+          const key = `${o.Latitude},${o.Longitude}`
+          const station = stations.get(key) ?? {
+            name: o.SiteName ?? o.ReportingArea ?? 'Monitoring station',
+            modeled: false,
+            aqi: 0,
+            pollutants: [],
+            at: [o.Longitude, o.Latitude],
+          }
+          station.aqi = Math.max(station.aqi, o.AQI)
+          station.pollutants.push({ name: pollutantName(o.ParameterName), aqi: o.AQI })
+          stations.set(key, station)
+        }
+        for (const { at, ...station } of stations.values()) {
           features.push({
             type: 'Feature',
             properties: {
-              aqi: o.AQI,
-              label: `${o.ParameterName}: AQI ${o.AQI} (${o.Category?.Name ?? ''}) — ${o.SiteName ?? o.ReportingArea ?? ''}`,
-              color: aqiCategory(o.AQI).color,
+              color: aqiCategory(station.aqi).color,
+              ...popupProperty({ kind: 'aqi', data: station }),
             },
-            geometry: { type: 'Point', coordinates: [o.Longitude, o.Latitude] },
+            geometry: { type: 'Point', coordinates: at },
           })
         }
       } else if (air.data.current?.us_aqi != null) {
@@ -208,9 +276,11 @@ export default function MapView({ layers }: Props) {
         features.push({
           type: 'Feature',
           properties: {
-            aqi,
-            label: `Modeled AQI ${aqi} (${aqiCategory(aqi).label}) — Open-Meteo/CAMS`,
             color: aqiCategory(aqi).color,
+            ...popupProperty({
+              kind: 'aqi',
+              data: { name: selected.name, modeled: true, aqi, pollutants: [] },
+            }),
           },
           geometry: { type: 'Point', coordinates: [selected.lon, selected.lat] },
         })
@@ -233,18 +303,6 @@ export default function MapView({ layers }: Props) {
           'circle-stroke-width': 1.5,
           'circle-opacity': aqiConfig?.opacity ?? 0.85,
         },
-      })
-      map.on('click', 'aqi-circles', (e) => {
-        const feature = e.features?.[0]
-        if (!feature) return
-        new maplibregl.Popup()
-          .setLngLat(e.lngLat)
-          .setHTML(
-            `<div style="color:#0f172a;font-size:12px">${escapeHtml(
-              String(feature.properties?.label ?? ''),
-            )}<br/><a href="https://www.airnow.gov/" target="_blank" rel="noreferrer">airnow.gov</a></div>`,
-          )
-          .addTo(map)
       })
     }
     map.setPaintProperty('aqi-circles', 'circle-opacity', aqiConfig?.opacity ?? 0.85)
@@ -275,7 +333,7 @@ export default function MapView({ layers }: Props) {
     const now = Date.now() / 1000
     const features: GeoJSON.Feature[] = (flashes?.data.flashes ?? []).map((f) => ({
       type: 'Feature',
-      properties: { ageMin: (now - f.time) / 60 },
+      properties: { ageMin: (now - f.time) / 60, ...popupProperty({ kind: 'lightning', data: f }) },
       geometry: { type: 'Point', coordinates: [f.lon, f.lat] },
     }))
     const collection = { type: 'FeatureCollection', features } as FeatureCollection
@@ -326,20 +384,13 @@ export default function MapView({ layers }: Props) {
       }
       return
     }
-    const floodColors: Record<string, string> = {
-      action: '#facc15',
-      minor: '#fb923c',
-      moderate: '#f87171',
-      major: '#c084fc',
-    }
     const features: GeoJSON.Feature[] = (gages?.data ?? [])
       .filter((g) => g.lat != null && g.lon != null)
       .map((g) => ({
         type: 'Feature',
         properties: {
-          color: floodColors[g.flood_category ?? ''] ?? '#38bdf8',
-          label: `${g.name ?? g.site_id} — discharge ${g.values['00060']?.value ?? '—'} cfs, stage ${g.values['00065']?.value ?? '—'} ft${g.flood_category ? `, status: ${g.flood_category}` : ''}`,
-          url: `https://waterdata.usgs.gov/monitoring-location/${g.site_id}/`,
+          color: FLOOD_COLORS[g.flood_category ?? ''] ?? '#38bdf8',
+          ...popupProperty({ kind: 'streamflow', data: g }),
         },
         geometry: { type: 'Point', coordinates: [g.lon!, g.lat!] },
       }))
@@ -360,18 +411,6 @@ export default function MapView({ layers }: Props) {
           'circle-stroke-width': 1,
           'circle-opacity': streamflowConfig?.opacity ?? 0.9,
         },
-      })
-      map.on('click', 'gage-circles', (e) => {
-        const feature = e.features?.[0]
-        if (!feature) return
-        new maplibregl.Popup()
-          .setLngLat(e.lngLat)
-          .setHTML(
-            `<div style="color:#0f172a;font-size:12px;max-width:240px">${escapeHtml(
-              String(feature.properties?.label ?? ''),
-            )}<br/><a href="${escapeHtml(String(feature.properties?.url ?? ''))}" target="_blank" rel="noreferrer">USGS gage page</a></div>`,
-          )
-          .addTo(map)
       })
     }
     map.setPaintProperty('gage-circles', 'circle-opacity', streamflowConfig?.opacity ?? 0.9)
@@ -401,10 +440,7 @@ export default function MapView({ layers }: Props) {
       .filter((s) => s.lat != null && s.lon != null)
       .map((s) => ({
         type: 'Feature',
-        properties: {
-          label: `${s.name}${s.state ? `, ${s.state}` : ''} (station ${s.id})`,
-          url: `https://tidesandcurrents.noaa.gov/stationhome.html?id=${s.id}`,
-        },
+        properties: popupProperty({ kind: 'tides', data: s }),
         geometry: { type: 'Point', coordinates: [s.lon!, s.lat!] },
       }))
     const collection = { type: 'FeatureCollection', features } as FeatureCollection
@@ -424,18 +460,6 @@ export default function MapView({ layers }: Props) {
           'circle-stroke-width': 1,
           'circle-opacity': tidesConfig?.opacity ?? 0.9,
         },
-      })
-      map.on('click', 'tide-circles', (e) => {
-        const feature = e.features?.[0]
-        if (!feature) return
-        new maplibregl.Popup()
-          .setLngLat(e.lngLat)
-          .setHTML(
-            `<div style="color:#0f172a;font-size:12px">${escapeHtml(
-              String(feature.properties?.label ?? ''),
-            )}<br/><a href="${escapeHtml(String(feature.properties?.url ?? ''))}" target="_blank" rel="noreferrer">tidesandcurrents.noaa.gov</a></div>`,
-          )
-          .addTo(map)
       })
     }
     map.setPaintProperty('tide-circles', 'circle-opacity', tidesConfig?.opacity ?? 0.9)
@@ -482,7 +506,7 @@ export default function MapView({ layers }: Props) {
       .filter((h) => h.latitude && h.longitude)
       .map((h) => ({
         type: 'Feature',
-        properties: { frp: Number(h.frp ?? 0) },
+        properties: { frp: Number(h.frp ?? 0), ...popupProperty({ kind: 'hotspot', data: h }) },
         geometry: {
           type: 'Point',
           coordinates: [Number(h.longitude), Number(h.latitude)],
@@ -515,9 +539,7 @@ export default function MapView({ layers }: Props) {
       .filter((f) => f.lat != null && f.lon != null)
       .map((f) => ({
         type: 'Feature',
-        properties: {
-          label: `${f.name ?? 'Incident'} — ${f.acres ?? '?'} acres, ${f.percent_contained ?? '?'}% contained`,
-        },
+        properties: popupProperty({ kind: 'fires', data: f }),
         geometry: { type: 'Point', coordinates: [f.lon!, f.lat!] },
       }))
     const incidentCollection = {
@@ -540,18 +562,6 @@ export default function MapView({ layers }: Props) {
           'circle-stroke-width': 2,
           'circle-opacity': opacity,
         },
-      })
-      map.on('click', 'fire-incident-circles', (e) => {
-        const feature = e.features?.[0]
-        if (!feature) return
-        new maplibregl.Popup()
-          .setLngLat(e.lngLat)
-          .setHTML(
-            `<div style="color:#0f172a;font-size:12px;max-width:240px">🔥 ${escapeHtml(
-              String(feature.properties?.label ?? ''),
-            )}<br/><a href="https://inciweb.wildfire.gov/" target="_blank" rel="noreferrer">InciWeb incident info</a></div>`,
-          )
-          .addTo(map)
       })
     }
     map.setPaintProperty('fire-hotspot-circles', 'circle-opacity', opacity)
@@ -580,16 +590,7 @@ export default function MapView({ layers }: Props) {
     }
     const features: GeoJSON.Feature[] = (sensors ?? []).map((sensor) => ({
       type: 'Feature',
-      properties: {
-        label: `${sensor.name} (${sensor.sensor_type}) — ${
-          sensor.last_reading
-            ? Object.entries(sensor.last_reading)
-                .filter(([k]) => k !== '_ts')
-                .map(([k, v]) => `${k}: ${String(v)}`)
-                .join(', ')
-            : 'no data yet'
-        }`,
-      },
+      properties: popupProperty({ kind: 'sensors', data: sensor }),
       geometry: { type: 'Point', coordinates: [sensor.lon, sensor.lat] },
     }))
     const collection = { type: 'FeatureCollection', features } as FeatureCollection
@@ -609,18 +610,6 @@ export default function MapView({ layers }: Props) {
           'circle-stroke-width': 1.5,
           'circle-opacity': sensorsConfig?.opacity ?? 0.9,
         },
-      })
-      map.on('click', 'sensor-circles', (e) => {
-        const feature = e.features?.[0]
-        if (!feature) return
-        new maplibregl.Popup()
-          .setLngLat(e.lngLat)
-          .setHTML(
-            `<div style="color:#0f172a;font-size:12px;max-width:240px">📡 ${escapeHtml(
-              String(feature.properties?.label ?? ''),
-            )}</div>`,
-          )
-          .addTo(map)
       })
     }
     map.setPaintProperty('sensor-circles', 'circle-opacity', sensorsConfig?.opacity ?? 0.9)
@@ -666,12 +655,33 @@ export default function MapView({ layers }: Props) {
     return () => clearInterval(timer)
   }, [ready, terminatorConfig])
 
+  const popupVisible =
+    popup != null && layers.some((l) => l.id === POPUP_LAYER[popup.target.kind] && l.enabled)
+
+  // forget it when its layer goes off, or it would reopen with the layer
+  useEffect(() => {
+    if (popup && !popupVisible) setPopup(null)
+  }, [popup, popupVisible])
+
   return (
-    <div
-      ref={containerRef}
-      role="application"
-      aria-label={`Map centered on ${selected.name}`}
-      className="h-full min-h-[320px] w-full"
-    />
+    <>
+      <div
+        ref={containerRef}
+        role="application"
+        aria-label={`Map centered on ${selected.name}`}
+        className="h-full min-h-[320px] w-full"
+      />
+      {map && popupVisible && (
+        <MapPopup
+          key={JSON.stringify(popup)}
+          map={map}
+          lngLat={popup.lngLat}
+          offset={popup.target.kind === 'alerts' ? 4 : 12}
+          onClose={() => setPopup(null)}
+        >
+          <PopupContent target={popup.target} />
+        </MapPopup>
+      )}
+    </>
   )
 }

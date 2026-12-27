@@ -19,7 +19,7 @@ export default function Home() {
 
   return (
     <div className="grid grid-cols-1 lg:h-full lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
-      <section aria-label="Interactive map" className="relative h-[45vh] lg:h-full">
+      <section aria-label="Interactive map" className="relative isolate h-[45vh] lg:h-full">
         <LayerPanel layers={layers} onChange={handleLayersChange} />
         <Suspense
           fallback={

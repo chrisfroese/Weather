@@ -17,6 +17,8 @@ import { alertsActive, waterGages, waterSeries } from '../../lib/api'
 import type { Place } from '../../lib/location'
 import { usePlaceOffset } from '../../hooks/useHourlyForecast'
 import { clockTicks, stampDayTime, toWall, wallDayTime, wallWeekday } from '../../lib/placeTime'
+import { FLOOD_COLORS } from '../../lib/flood'
+import { siteName } from '../../lib/siteName'
 import { niceTicks } from '../../lib/ticks'
 import {
   COLOR,
@@ -46,9 +48,6 @@ function useNearestGage(lat: number, lon: number) {
     staleTime: 5 * 60 * 1000,
   })
 }
-
-/** NWPS categories worth showing; others mean "no flooding" or "unknown". */
-const FLOOD_CATEGORIES = new Set(['action', 'minor', 'moderate', 'major'])
 
 export default function StreamflowWidget({ place }: { place: Place }) {
   const nearest = useNearestGage(place.lat, place.lon)
@@ -88,12 +87,12 @@ export default function StreamflowWidget({ place }: { place: Place }) {
   const ticks = niceTicks(Math.min(0, ...points.map((p) => p.cfs)), peak?.cfs ?? 0)
   // a label only helps when the peak stands clear of the usual flow
   const showPeak = peak != null && latest != null && peak.cfs > latest.cfs * 1.25
-  const flooding = FLOOD_CATEGORIES.has(gage?.flood_category ?? '')
+  const flooding = (gage?.flood_category ?? '') in FLOOD_COLORS
 
   return (
     <WidgetFrame
       title="Streamflow"
-      subtitle={gage?.name && title(gage.name)}
+      subtitle={gage?.name && siteName(gage.name)}
       meta={series.data?.meta ?? nearest.data?.meta}
       isLoading={nearest.isLoading || (gage != null && series.isLoading)}
       error={(nearest.error ?? series.error) as Error | null}
@@ -192,13 +191,4 @@ export default function StreamflowWidget({ place }: { place: Place }) {
       )}
     </WidgetFrame>
   )
-}
-
-/** Shorten ALL-CAPS USGS site names to something readable. */
-function title(name: string): string {
-  const lower = name.toLowerCase()
-  return lower
-    .replace(/(^|[\s(])([a-z])/g, (m) => m.toUpperCase())
-    .replace(/ (At|Near|Above|Below|Of) /g, (m) => m.toLowerCase())
-    .replace(/, [A-Z][a-z]\.?$/, (m) => m.toUpperCase())
 }

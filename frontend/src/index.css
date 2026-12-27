@@ -1,1 +1,59 @@
 @import 'tailwindcss';
+
+/* Map popups: same surface as the dashboard panels. MapLibre builds this
+ * markup itself, so it can only be styled from here. */
+.maplibregl-popup {
+  --popup-surface: var(--color-slate-900);
+  z-index: 20; /* above the layer list */
+  font: inherit;
+}
+.maplibregl-popup-content {
+  width: 272px;
+  max-width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--popup-surface);
+  color: var(--color-slate-200);
+  box-shadow:
+    0 0 0 1px var(--color-slate-700),
+    0 8px 24px rgb(2 6 23 / 0.45);
+  color-scheme: dark;
+}
+/* the content scrolls, not the box, so the close button stays put */
+.maplibregl-popup-content > div {
+  max-height: min(380px, 40dvh);
+  overflow-y: auto;
+}
+.maplibregl-popup-close-button {
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--color-slate-400);
+}
+.maplibregl-popup-close-button:hover {
+  background: var(--color-slate-800);
+  color: var(--color-slate-100);
+}
+.maplibregl-popup-close-button:focus-visible {
+  outline: 2px solid var(--color-sky-500);
+}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--popup-surface);
+}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--popup-surface);
+}
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--popup-surface);
+}
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--popup-surface);
+}

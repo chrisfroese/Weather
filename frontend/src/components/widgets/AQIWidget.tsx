@@ -5,14 +5,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { airCurrent } from '../../lib/api'
 import type { Place } from '../../lib/location'
-import { aqiCategory } from '../../lib/aqi'
+import { AQI_BANDS, aqiCategory, pollutantName } from '../../lib/aqi'
 import ScaleBar from '../charts/ScaleBar'
 import WidgetFrame from './WidgetFrame'
-
-const AQI_BANDS = [50, 100, 150, 200, 300, 500].map((upTo) => ({
-  upTo,
-  color: aqiCategory(upTo).color,
-}))
 
 export default function AQIWidget({ place }: { place: Place }) {
   const { data, isLoading, error } = useQuery({
@@ -32,7 +27,7 @@ export default function AQIWidget({ place }: { place: Place }) {
         null,
       )
       rows = observations.map((o) => ({
-        name: o.ParameterName === 'OZONE' ? 'Ozone' : (o.ParameterName ?? 'Unknown'),
+        name: pollutantName(o.ParameterName),
         value: `${o.AQI ?? '–'} ${o.Category?.Name ?? ''}`,
       }))
     } else {
