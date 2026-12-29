@@ -37,6 +37,11 @@ class NWSClient(UpstreamClient):
         path = f"/gridpoints/{office}/{grid_x},{grid_y}/forecast/hourly"
         return await self.get_json(path, ttl_category="forecast", rate_key=path)
 
+    async def grid_data(self, office: str, grid_x: int, grid_y: int) -> FetchResult:
+        """Raw numeric forecast layers for a gridpoint, including wind gusts."""
+        path = f"/gridpoints/{office}/{grid_x},{grid_y}"
+        return await self.get_json(path, ttl_category="forecast", rate_key=path)
+
     async def stations(self, office: str, grid_x: int, grid_y: int) -> FetchResult:
         """Observation stations serving a gridpoint, nearest first."""
         path = f"/gridpoints/{office}/{grid_x},{grid_y}/stations"

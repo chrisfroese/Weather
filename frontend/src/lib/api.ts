@@ -130,6 +130,23 @@ export function weatherForecastHourly(lat: number, lon: number): Promise<Envelop
   return apiGet('/weather/forecast/hourly', coordParams(lat, lon))
 }
 
+export interface WindHour {
+  time: string
+  speed_kmh: number
+  gust_kmh: number | null
+  direction_deg: number | null
+}
+
+export interface WindForecast {
+  /** null when the source reports in UTC and doesn't know the place's clock. */
+  utc_offset_min: number | null
+  hours: WindHour[]
+}
+
+export function weatherWind(lat: number, lon: number): Promise<Envelope<WindForecast>> {
+  return apiGet('/weather/wind', coordParams(lat, lon))
+}
+
 export function alertsActive(lat: number, lon: number): Promise<Envelope<AlertCollection>> {
   return apiGet('/alerts/active', coordParams(lat, lon))
 }

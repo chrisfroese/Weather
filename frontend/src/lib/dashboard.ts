@@ -7,6 +7,7 @@ export type WidgetId =
   | 'current'
   | 'forecast'
   | 'hourly'
+  | 'wind'
   | 'alerts'
   | 'aqi'
   | 'uv'
@@ -22,6 +23,7 @@ export const WIDGET_LABELS: Record<WidgetId, string> = {
   current: 'Current conditions',
   forecast: '7-day forecast',
   hourly: 'Hourly forecast chart',
+  wind: 'Wind & gusts',
   alerts: 'Active alerts',
   aqi: 'Air quality',
   uv: 'UV index',
@@ -53,6 +55,7 @@ const TYPICAL_HEIGHT: Record<WidgetId, number> = {
   current: 170,
   forecast: 430,
   hourly: 300,
+  wind: 270,
   alerts: 120,
   aqi: 175,
   uv: 140,
@@ -89,6 +92,7 @@ const DEFAULT_ORDER: WidgetId[] = [
   'alerts',
   'forecast',
   'hourly',
+  'wind',
   'sunmoon',
   'uv',
   'aqi',

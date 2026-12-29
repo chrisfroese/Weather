@@ -6,10 +6,12 @@ Open-Meteo (fallback and international coverage) — see app/upstream/.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 
+from app import wind
 from app.deps import AppState, get_state
 from app.routers.util import envelope
 from app.upstream.base import UpstreamError
@@ -89,3 +91,32 @@ async def forecast_hourly(
             lat, lon, hourly=["temperature_2m", "precipitation_probability", "weather_code"]
         )
         return envelope(result, "open-meteo")
+
+
+@router.get("/wind")
+async def wind_hourly(
+    lat: Lat, lon: Lon, state: Annotated[AppState, Depends(get_state)]
+) -> dict[str, Any]:
+    """Wind speed, gusts and direction for the next 24 hours.
+
+    `utc_offset_min` is null for NWS, whose gridpoint data is in UTC.
+    """
+    now = datetime.now(UTC)
+    try:
+        grid = await _nws_grid(state, lat, lon)
+        result = await state.nws.grid_data(grid["gridId"], grid["gridX"], grid["gridY"])
+        hours = wind.from_nws_grid(result.data, now)
+        if not hours:
+            raise UpstreamError("nws", "no wind forecast for gridpoint")
+        offset_min = None
+        source = "nws"
+    except (UpstreamError, KeyError, ValueError):
+        result = await state.open_meteo.forecast(
+            lat, lon, hourly=list(wind.KEYS_OPEN_METEO), forecast_days=3
+        )
+        hours = wind.from_open_meteo(result.data, now)
+        offset_min = result.data["utc_offset_seconds"] // 60
+        source = "open-meteo"
+    body = envelope(result, source)
+    body["data"] = {"utc_offset_min": offset_min, "hours": hours}
+    return body
