@@ -14,3 +14,13 @@ export function aqiCategory(aqi: number): AQICategory {
   if (aqi <= 300) return { label: 'Very unhealthy', color: '#c084fc' }
   return { label: 'Hazardous', color: '#9f1239' }
 }
+
+/** Bands for ScaleBar, one per EPA category. */
+export const AQI_BANDS = [50, 100, 150, 200, 300, 500].map((upTo) => ({
+  upTo,
+  color: aqiCategory(upTo).color,
+}))
+
+/** AirNow reports ozone as "OZONE"; the rest are already readable. */
+export const pollutantName = (name: string | undefined) =>
+  name === 'OZONE' ? 'Ozone' : (name ?? 'Unknown')

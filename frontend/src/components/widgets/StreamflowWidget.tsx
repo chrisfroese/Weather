@@ -4,9 +4,10 @@
 
 import { useQuery } from '@tanstack/react-query'
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
+  ReferenceDot,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,9 +15,22 @@ import {
 } from 'recharts'
 import { alertsActive, waterGages, waterSeries } from '../../lib/api'
 import type { Place } from '../../lib/location'
+import { usePlaceOffset } from '../../hooks/useHourlyForecast'
+import { clockTicks, stampDayTime, toWall, wallDayTime, wallWeekday } from '../../lib/placeTime'
+import { FLOOD_COLORS } from '../../lib/flood'
+import { siteName } from '../../lib/siteName'
+import { niceTicks } from '../../lib/ticks'
+import {
+  COLOR,
+  ChartTooltip,
+  activeDot,
+  axisProps,
+  cursorProps,
+  directLabel,
+  gridProps,
+  yAxisProps,
+} from '../charts/chartKit'
 import WidgetFrame from './WidgetFrame'
-
-const LINE = '#38bdf8' // single-series hue; identity carried by the title
 
 function useNearestGage(lat: number, lon: number) {
   return useQuery({
@@ -38,6 +52,7 @@ function useNearestGage(lat: number, lon: number) {
 export default function StreamflowWidget({ place }: { place: Place }) {
   const nearest = useNearestGage(place.lat, place.lon)
   const gage = nearest.data?.gage
+  const { offsetMin } = usePlaceOffset(place)
 
   const series = useQuery({
     queryKey: ['water-series', gage?.site_id],
@@ -62,62 +77,95 @@ export default function StreamflowWidget({ place }: { place: Place }) {
     )
     return (ts?.values?.[0]?.value ?? [])
       .filter((p) => p.value != null && p.dateTime)
-      .map((p) => ({ t: new Date(p.dateTime!).getTime(), cfs: Number(p.value) }))
+      .map((p) => ({ t: toWall(Date.parse(p.dateTime!), offsetMin), cfs: Number(p.value) }))
+      // USGS marks missing readings with large negative sentinels
+      .filter((p) => p.cfs > -99_999)
   })()
+
+  const latest = points.at(-1)
+  const peak = points.length > 0 ? points.reduce((m, p) => (p.cfs > m.cfs ? p : m)) : null
+  const ticks = niceTicks(Math.min(0, ...points.map((p) => p.cfs)), peak?.cfs ?? 0)
+  // a label only helps when the peak stands clear of the usual flow
+  const showPeak = peak != null && latest != null && peak.cfs > latest.cfs * 1.25
+  const flooding = (gage?.flood_category ?? '') in FLOOD_COLORS
 
   return (
     <WidgetFrame
-      title={`Streamflow${gage?.name ? ` — ${title(gage.name)}` : ''}`}
+      title="Streamflow"
+      subtitle={gage?.name && siteName(gage.name)}
       meta={series.data?.meta ?? nearest.data?.meta}
       isLoading={nearest.isLoading || (gage != null && series.isLoading)}
       error={(nearest.error ?? series.error) as Error | null}
     >
-      {!gage && !nearest.isLoading && (
-        <p className="text-slate-500">No streamflow gage within ~50 km.</p>
+      {!gage && <p className="text-slate-400">No streamflow gage within about 50 km.</p>}
+      {gage && points.length === 0 && (
+        <p className="text-slate-400">This gage has no readings from the past 7 days.</p>
       )}
-      {gage && points.length > 0 && (
+      {gage && latest && (
         <div>
-          <p className="text-xs text-slate-400">
-            Discharge, past 7 days (cfs)
-            {gage.flood_category && gage.flood_category !== 'no_flooding'
-              ? ` · flood status: ${gage.flood_category}`
-              : ''}
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-2xl font-semibold leading-none text-slate-50">
+              {latest.cfs.toLocaleString()}
+            </span>
+            <span>cubic feet per second</span>
+            {flooding && (
+              <span className="font-medium text-amber-300">
+                Flood status: {gage.flood_category}
+              </span>
+            )}
           </p>
-          <div className="mt-1 h-36">
+          <div className="mt-2 h-36">
             <ResponsiveContainer>
-              <LineChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke="#1e293b" vertical={false} />
+              <AreaChart data={points} margin={{ top: 16, right: 14, bottom: 0, left: 0 }}>
+                <CartesianGrid {...gridProps} />
                 <XAxis
                   dataKey="t"
                   type="number"
                   domain={['dataMin', 'dataMax']}
-                  tickFormatter={(v: number) =>
-                    new Date(v).toLocaleDateString(undefined, { weekday: 'short' })
-                  }
-                  stroke="#475569"
-                  tick={{ fill: '#94a3b8', fontSize: 11 }}
-                  tickLine={false}
+                  ticks={clockTicks(points[0].t, latest.t, 24)}
+                  tickFormatter={wallWeekday}
+                  height={18}
+                  {...axisProps}
                 />
                 <YAxis
-                  width={44}
-                  stroke="#475569"
-                  tick={{ fill: '#94a3b8', fontSize: 11 }}
-                  tickLine={false}
+                  width={ticks.some((t) => t >= 1000) ? 46 : 32}
+                  domain={[ticks[0], ticks[ticks.length - 1]]}
+                  ticks={ticks}
                   tickFormatter={(v: number) => v.toLocaleString()}
+                  {...yAxisProps}
                 />
                 <Tooltip
-                  contentStyle={{
-                    background: '#0f172a',
-                    border: '1px solid #334155',
-                    borderRadius: 6,
-                    fontSize: 12,
-                  }}
-                  labelStyle={{ color: '#94a3b8' }}
-                  labelFormatter={(v) => new Date(Number(v)).toLocaleString()}
-                  formatter={(value) => [`${Number(value).toLocaleString()} cfs`, 'Discharge']}
+                  cursor={cursorProps}
+                  content={(props) => (
+                    <ChartTooltip<(typeof points)[number]>
+                      {...(props as object)}
+                      describe={(p) => ({
+                        title: wallDayTime(p.t),
+                        rows: [{ label: 'cfs', value: p.cfs.toLocaleString(), color: COLOR.water }],
+                      })}
+                    />
+                  )}
                 />
-                <Line type="monotone" dataKey="cfs" stroke={LINE} strokeWidth={2} dot={false} />
-              </LineChart>
+                <Area
+                  type="linear"
+                  dataKey="cfs"
+                  stroke={COLOR.water}
+                  strokeWidth={2}
+                  fill={COLOR.water}
+                  fillOpacity={0.12}
+                  activeDot={activeDot}
+                  isAnimationActive={false}
+                />
+                {showPeak && (
+                  <ReferenceDot
+                    x={peak.t}
+                    y={peak.cfs}
+                    {...activeDot}
+                    fill={COLOR.water}
+                    label={{ value: `Peak ${peak.cfs.toLocaleString()}`, position: 'top', ...directLabel }}
+                  />
+                )}
+              </AreaChart>
             </ResponsiveContainer>
           </div>
           <a
@@ -125,7 +173,7 @@ export default function StreamflowWidget({ place }: { place: Place }) {
             className="text-xs text-sky-400 underline"
             rel="noreferrer"
           >
-            USGS site {gage.site_id}
+            View gage {gage.site_id} at USGS
           </a>
         </div>
       )}
@@ -134,17 +182,13 @@ export default function StreamflowWidget({ place }: { place: Place }) {
           <p className="font-semibold text-amber-300">Flood alerts</p>
           <ul className="mt-1 space-y-0.5 text-amber-200">
             {floodAlerts.map((f, i) => (
-              <li key={f.id ?? i}>{f.properties.event}: {f.properties.headline}</li>
+              <li key={f.id ?? i}>
+                {f.properties.event} until {stampDayTime(f.properties.ends ?? f.properties.expires)}
+              </li>
             ))}
           </ul>
         </div>
       )}
     </WidgetFrame>
   )
-}
-
-/** Shorten ALL-CAPS USGS site names to something readable. */
-function title(name: string): string {
-  const lower = name.toLowerCase()
-  return lower.replace(/(^|[\s(])([a-z])/g, (m) => m.toUpperCase())
 }

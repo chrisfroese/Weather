@@ -4,6 +4,7 @@ import time
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.deps import get_state
@@ -90,6 +91,51 @@ def test_weather_falls_back_when_ncei_down() -> None:
     with TestClient(app) as client:
         response = client.get("/history/weather", params=RANGE)
     assert response.json()["meta"]["source"] == "open-meteo"
+
+
+class StationWithoutTemperatures(FakeNCEI):
+    """Nearest station returns `payload`: nothing at all, or rain only."""
+
+    def __init__(self, payload: dict[str, Any]) -> None:
+        super().__init__()
+        self.payload = payload
+
+    async def data(self, dataset_id: str, start: str, end: str, **kwargs: Any) -> FetchResult:
+        return ok(self.payload)
+
+
+class BrokenArchive(FakeArchive):
+    async def daily(self, lat: float, lon: float, start: str, end: str) -> FetchResult:
+        raise UpstreamError("open-meteo", "down")
+
+
+RAIN_ONLY = {"results": [{"datatype": "PRCP", "value": 4.1, "date": "2026-06-01T00:00:00"}]}
+
+
+@pytest.mark.parametrize("payload", [{}, {"results": []}, RAIN_ONLY])
+def test_weather_falls_back_when_station_has_no_temperatures(payload: dict[str, Any]) -> None:
+    override(
+        settings=FakeSettings(token="tok"),
+        ncei=StationWithoutTemperatures(payload),
+        open_meteo_archive=FakeArchive(),
+    )
+    with TestClient(app) as client:
+        body = client.get("/history/weather", params=RANGE).json()
+    assert body["meta"]["source"] == "open-meteo"
+    assert "station" not in body["meta"]
+    assert body["data"]["daily"]["temperature_2m_max"] == [30.5]
+
+
+def test_weather_keeps_station_rain_when_archive_is_down() -> None:
+    override(
+        settings=FakeSettings(token="tok"),
+        ncei=StationWithoutTemperatures(RAIN_ONLY),
+        open_meteo_archive=BrokenArchive(),
+    )
+    with TestClient(app) as client:
+        body = client.get("/history/weather", params=RANGE).json()
+    assert body["meta"]["source"] == "ncei"
+    assert body["data"] == RAIN_ONLY
 
 
 def test_weather_rejects_bad_dates() -> None:

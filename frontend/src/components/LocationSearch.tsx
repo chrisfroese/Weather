@@ -124,12 +124,8 @@ export default function LocationSearch() {
       )}
 
       {open && (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-label="Location results"
-          className="absolute z-20 mt-1 w-full overflow-hidden rounded-md border border-slate-600 bg-slate-800 shadow-lg"
-        >
+        <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-md border border-slate-600 bg-slate-800 shadow-lg">
+        <ul id={listId} role="listbox" aria-label="Location results">
           {debouncedQuery.length >= 2 &&
             (results?.data ?? []).map((r) => (
               <li key={`${r.lat},${r.lon}`} role="option" aria-selected="false">
@@ -168,10 +164,15 @@ export default function LocationSearch() {
             </>
           )}
         </ul>
+          <p className="border-t border-slate-700 px-3 py-1.5 text-[11px] text-slate-400">
+            Geocoding ©{' '}
+            <a href="https://www.openstreetmap.org/copyright" className="underline">
+              OpenStreetMap
+            </a>{' '}
+            contributors
+          </p>
+        </div>
       )}
-      <p className="mt-1 text-[10px] text-slate-500">
-        Geocoding © <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap</a> contributors
-      </p>
     </div>
   )
 }

@@ -39,6 +39,47 @@ export interface DashboardItem {
   widgetId: WidgetId
   /** null = follow the map's selected location. */
   pinned: Place | null
+  /** Which column the panel sits in when the dashboard is two columns wide.
+   * Stored, not derived from rendered heights, so panels never jump sides
+   * when data loads or an alert is expanded. */
+  column: Column
+}
+
+export type Column = 0 | 1
+
+/** Typical rendered heights (px), used only to balance panels that have no
+ * column yet. */
+const TYPICAL_HEIGHT: Record<WidgetId, number> = {
+  current: 170,
+  forecast: 430,
+  hourly: 300,
+  alerts: 120,
+  aqi: 175,
+  uv: 140,
+  sunmoon: 245,
+  tides: 380,
+  streamflow: 320,
+  fires: 120,
+  lightning: 115,
+  thisday: 260,
+  sensors: 160,
+}
+
+type UnplacedItem = Omit<DashboardItem, 'column'> & { column?: unknown }
+
+/** Give every item without a valid column the currently shorter one. */
+export function withColumns(items: UnplacedItem[]): DashboardItem[] {
+  const heights = [0, 0]
+  const isPlaced = (i: UnplacedItem) => i.column === 0 || i.column === 1
+  for (const item of items) {
+    if (isPlaced(item)) heights[item.column as Column] += TYPICAL_HEIGHT[item.widgetId]
+  }
+  return items.map((item) => {
+    if (isPlaced(item)) return item as DashboardItem
+    const column: Column = heights[1] < heights[0] ? 1 : 0
+    heights[column] += TYPICAL_HEIGHT[item.widgetId]
+    return { ...item, column }
+  })
 }
 
 const STORAGE_KEY = 'weather.dashboard'
@@ -54,8 +95,8 @@ const DEFAULT_ORDER: WidgetId[] = [
   'lightning',
   'streamflow',
   'tides',
-  'fires',
   'thisday',
+  'fires',
 ]
 
 let counter = 0
@@ -65,11 +106,13 @@ export function newInstanceId(widgetId: string): string {
 }
 
 export function defaultDashboard(): DashboardItem[] {
-  return DEFAULT_ORDER.map((widgetId) => ({
-    instanceId: newInstanceId(widgetId),
-    widgetId,
-    pinned: null,
-  }))
+  return withColumns(
+    DEFAULT_ORDER.map((widgetId) => ({
+      instanceId: newInstanceId(widgetId),
+      widgetId,
+      pinned: null,
+    })),
+  )
 }
 
 export function loadDashboard(
@@ -87,7 +130,7 @@ export function loadDashboard(
         typeof (item as DashboardItem).instanceId === 'string' &&
         (item as DashboardItem).widgetId in WIDGET_LABELS,
     )
-    return items.length > 0 ? items : defaultDashboard()
+    return items.length > 0 ? withColumns(items) : defaultDashboard()
   } catch {
     return defaultDashboard()
   }
@@ -105,7 +148,7 @@ export function saveDashboard(
 }
 
 export function addWidget(items: DashboardItem[], widgetId: WidgetId): DashboardItem[] {
-  return [...items, { instanceId: newInstanceId(widgetId), widgetId, pinned: null }]
+  return withColumns([...items, { instanceId: newInstanceId(widgetId), widgetId, pinned: null }])
 }
 
 export function removeWidget(items: DashboardItem[], instanceId: string): DashboardItem[] {
@@ -124,13 +167,19 @@ export function togglePin(
   )
 }
 
-export function moveWidget(
+/** Drop a panel into `column`, next to `overId` (or last when null). */
+export function placeWidget(
   items: DashboardItem[],
-  fromIndex: number,
-  toIndex: number,
+  activeId: string,
+  column: Column,
+  overId: string | null,
+  side: 'before' | 'after' = 'before',
 ): DashboardItem[] {
-  const next = [...items]
-  const [moved] = next.splice(fromIndex, 1)
-  next.splice(toIndex, 0, moved)
+  const active = items.find((i) => i.instanceId === activeId)
+  if (!active || activeId === overId) return items
+  const next = items.filter((i) => i.instanceId !== activeId)
+  const overIndex = next.findIndex((i) => i.instanceId === overId)
+  const at = overIndex === -1 ? next.length : overIndex + (side === 'after' ? 1 : 0)
+  next.splice(at, 0, { ...active, column })
   return next
 }

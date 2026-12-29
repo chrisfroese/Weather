@@ -5,6 +5,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { uvDaily } from '../../lib/api'
 import type { Place } from '../../lib/location'
+import ScaleBar from '../charts/ScaleBar'
 import WidgetFrame from './WidgetFrame'
 
 interface UVCategory {
@@ -23,6 +24,8 @@ export function uvCategory(index: number): UVCategory {
     return { label: 'Very high', color: '#f87171', advice: 'Minimize midday sun exposure.' }
   return { label: 'Extreme', color: '#c084fc', advice: 'Avoid sun exposure where possible.' }
 }
+
+const UV_BANDS = [2, 5, 7, 10, 13].map((upTo) => ({ upTo, color: uvCategory(upTo).color }))
 
 export default function UVWidget({ place }: { place: Place }) {
   const { data, isLoading, error } = useQuery({
@@ -47,21 +50,18 @@ export default function UVWidget({ place }: { place: Place }) {
       error={error as Error | null}
     >
       {index != null && category ? (
-        <div className="flex items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-12 w-12 items-center justify-center rounded-full text-lg font-bold text-slate-900"
-            style={{ backgroundColor: category.color }}
-          >
-            {Math.round(index)}
-          </span>
-          <div>
-            <p className="font-medium">{category.label}</p>
-            <p className="text-xs text-slate-400">{category.advice}</p>
-          </div>
+        <div>
+          <p className="flex items-baseline gap-2">
+            <span className="text-2xl font-semibold leading-none text-slate-50">
+              {Math.round(index)}
+            </span>
+            <span className="font-medium">{category.label}</span>
+          </p>
+          <ScaleBar value={index} bands={UV_BANDS} />
+          <p className="mt-2 text-xs text-slate-400">{category.advice}</p>
         </div>
       ) : (
-        <p className="text-slate-500">No UV forecast available.</p>
+        <p className="text-slate-400">No UV forecast available.</p>
       )}
     </WidgetFrame>
   )

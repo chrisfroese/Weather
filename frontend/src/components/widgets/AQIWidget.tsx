@@ -5,7 +5,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { airCurrent } from '../../lib/api'
 import type { Place } from '../../lib/location'
-import { aqiCategory } from '../../lib/aqi'
+import { AQI_BANDS, aqiCategory, pollutantName } from '../../lib/aqi'
+import ScaleBar from '../charts/ScaleBar'
 import WidgetFrame from './WidgetFrame'
 
 export default function AQIWidget({ place }: { place: Place }) {
@@ -26,8 +27,8 @@ export default function AQIWidget({ place }: { place: Place }) {
         null,
       )
       rows = observations.map((o) => ({
-        name: o.ParameterName ?? '?',
-        value: `AQI ${o.AQI ?? '—'} (${o.Category?.Name ?? '—'})`,
+        name: pollutantName(o.ParameterName),
+        value: `${o.AQI ?? '–'} ${o.Category?.Name ?? ''}`,
       }))
     } else {
       const current = data.data.current ?? {}
@@ -45,33 +46,31 @@ export default function AQIWidget({ place }: { place: Place }) {
   return (
     <WidgetFrame
       title="Air quality"
+      subtitle="U.S. air quality index"
       meta={data?.meta}
       isLoading={isLoading}
       error={error as Error | null}
     >
       {overall != null && category ? (
         <div>
-          <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex h-12 w-12 items-center justify-center rounded-full text-lg font-bold text-slate-900"
-              style={{ backgroundColor: category.color }}
-            >
+          <p className="flex items-baseline gap-2">
+            <span className="text-2xl font-semibold leading-none text-slate-50">
               {Math.round(overall)}
             </span>
-            <p className="font-medium">{category.label}</p>
-          </div>
-          <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+            <span className="font-medium">{category.label}</span>
+          </p>
+          <ScaleBar value={overall} bands={AQI_BANDS} />
+          <dl className="mt-2.5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-xs">
             {rows.map((row) => (
               <div key={row.name} className="contents">
-                <dt className="text-slate-500">{row.name}</dt>
+                <dt className="text-slate-400">{row.name}</dt>
                 <dd>{row.value}</dd>
               </div>
             ))}
           </dl>
         </div>
       ) : (
-        <p className="text-slate-500">No air quality data for this location.</p>
+        <p className="text-slate-400">No air quality data for this location.</p>
       )}
     </WidgetFrame>
   )

@@ -18,26 +18,25 @@ export default function LightningWidget({ place }: { place: Place }) {
 
   return (
     <WidgetFrame
-      title="Lightning (GLM, past 60 min)"
+      title="Lightning"
+      subtitle={`Past 60 minutes, within ${summary?.radius_km ?? 100} km`}
       meta={data?.meta}
       isLoading={isLoading}
       error={error as Error | null}
     >
       {summary && (
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="text-3xl">
-            {summary.count > 0 ? '⛈' : '🌤'}
-          </span>
-          <div>
-            <p className="font-medium">
-              {summary.count} flash{summary.count === 1 ? '' : 'es'} within {summary.radius_km} km
-            </p>
-            <p className="text-xs text-slate-400">
-              {summary.nearest_km != null
-                ? `Nearest detected flash: ${summary.nearest_km} km`
-                : 'No flashes detected in range of this satellite view.'}
-            </p>
-          </div>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <p className="font-medium">
+            <span className="text-2xl font-semibold leading-none text-slate-50">
+              {summary.count.toLocaleString()}
+            </span>{' '}
+            flash{summary.count === 1 ? '' : 'es'}
+          </p>
+          <p className="text-xs text-slate-400">
+            {summary.nearest_km != null
+              ? `Nearest ${Math.round(summary.nearest_km)} km away`
+              : 'None detected anywhere in the satellite view'}
+          </p>
         </div>
       )}
     </WidgetFrame>

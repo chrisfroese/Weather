@@ -1,86 +1,151 @@
-/** Hourly forecast chart: next 24 h temperature.
- * Data: NWS gridpoint hourly forecast (Open-Meteo hourly fallback shape not
- * charted; NWS covers all U.S. locations). */
+/** Hourly forecast: next 24 h of temperature with the chance of
+ * precipitation in its own strip below, on a shared time axis. Night hours are
+ * shaded. Data: NWS gridpoint hourly forecast (the Open-Meteo hourly fallback
+ * shape is not charted; NWS covers all U.S. locations). */
 
-import { useQuery } from '@tanstack/react-query'
 import {
+  Bar,
+  BarChart,
   CartesianGrid,
   Line,
   LineChart,
+  ReferenceArea,
+  ReferenceDot,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts'
-import { weatherForecastHourly } from '../../lib/api'
+import { useHourlyForecast, usePlaceOffset } from '../../hooks/useHourlyForecast'
 import type { Place } from '../../lib/location'
+import { clockTicks, hourOrDay, nightSpans, toWall, wallDayTime } from '../../lib/placeTime'
+import { niceTicks } from '../../lib/ticks'
+import {
+  BEHIND,
+  COLOR,
+  ChartTooltip,
+  activeDot,
+  axisProps,
+  cursorProps,
+  directLabel,
+  gridProps,
+  yAxisProps,
+} from '../charts/chartKit'
 import WidgetFrame from './WidgetFrame'
 
-const LINE = '#f97316'
+const HALF_HOUR = 1_800_000
+const MARGIN = { top: 22, right: 14, bottom: 0, left: 0 }
 
 export default function HourlyForecastWidget({ place }: { place: Place }) {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['weather-hourly', place.lat, place.lon],
-    queryFn: () => weatherForecastHourly(place.lat, place.lon),
-    refetchInterval: 30 * 60 * 1000,
-  })
+  const { data, isLoading, error } = useHourlyForecast(place)
+  const { offsetMin } = usePlaceOffset(place)
 
-  const points = (data?.data.properties?.periods ?? []).slice(0, 24).map((p) => ({
-    t: p.startTime ? new Date(p.startTime).getTime() : 0,
-    temp: p.temperature,
-    pop: p.probabilityOfPrecipitation?.value ?? null,
-    summary: p.shortForecast ?? '',
+  const points = (data?.data.properties?.periods ?? [])
+    .filter((p) => p.startTime)
+    .slice(0, 24)
+    .map((p) => {
+      const utc = Date.parse(p.startTime!)
+      return {
+        utc,
+        t: toWall(utc, offsetMin),
+        temp: p.temperature,
+        pop: p.probabilityOfPrecipitation?.value ?? 0,
+        wind: [p.windDirection, p.windSpeed].filter(Boolean).join(' '),
+        summary: p.shortForecast ?? '',
+      }
+    })
+
+  if (points.length === 0) {
+    return (
+      <WidgetFrame title="Next 24 hours" meta={data?.meta} isLoading={isLoading} error={error as Error | null}>
+        <p className="text-slate-400">No hourly forecast for this location.</p>
+      </WidgetFrame>
+    )
+  }
+
+  const first = points[0]
+  const last = points[points.length - 1]
+  const high = points.reduce((a, b) => (b.temp > a.temp ? b : a))
+  const low = points.reduce((a, b) => (b.temp < a.temp ? b : a))
+  const tempTicks = niceTicks(low.temp - 2, high.temp)
+  const nights = nightSpans(first.utc, last.utc, place.lat, place.lon).map((n) => ({
+    from: toWall(n.from, offsetMin),
+    to: toWall(n.to, offsetMin),
   }))
+  // half an hour of padding keeps the first and last precipitation bars whole
+  const domain = [first.t - HALF_HOUR, last.t + HALF_HOUR]
+  const ticks = clockTicks(first.t, last.t, 6)
+  const maxPop = Math.max(...points.map((p) => p.pop))
+
+  // a strip of empty bars says nothing the sentence doesn't
+  const showPrecip = maxPop >= 5
+
+  const tooltip = (
+    <Tooltip
+      cursor={cursorProps}
+      content={(props) => (
+        <ChartTooltip<(typeof points)[number]>
+          {...(props as object)}
+          describe={(p) => ({
+            title: wallDayTime(p.t),
+            rows: [
+              { label: 'temperature', value: `${p.temp}°F`, color: COLOR.temp },
+              { label: 'chance of precip', value: `${p.pop}%`, color: COLOR.precip },
+              ...(p.wind ? [{ label: 'wind', value: p.wind }] : []),
+            ],
+            note: p.summary,
+          })}
+        />
+      )}
+    />
+  )
 
   return (
     <WidgetFrame
-      title="Hourly forecast (24 h)"
+      title="Next 24 hours"
+      subtitle="Temperature, °F"
       meta={data?.meta}
       isLoading={isLoading}
       error={error as Error | null}
     >
-      {points.length > 0 && (
-        <div className="h-36">
+      <div className="h-36">
+        <ResponsiveContainer>
+          <LineChart data={points} margin={MARGIN} syncId={`hourly-${place.lat},${place.lon}`}>
+            {nights.map((n) => (
+              <ReferenceArea key={n.from} x1={n.from} x2={n.to} fill={COLOR.night} fillOpacity={0.55} zIndex={BEHIND} />
+            ))}
+            <CartesianGrid {...gridProps} />
+            <XAxis dataKey="t" type="number" domain={domain} ticks={ticks} tickFormatter={showPrecip ? () => '' : hourOrDay} height={showPrecip ? 4 : 18} {...axisProps} />
+            <YAxis width={32} domain={[tempTicks[0], tempTicks[tempTicks.length - 1]]} ticks={tempTicks} {...yAxisProps} />
+            {tooltip}
+            <Line type="monotone" dataKey="temp" stroke={COLOR.temp} strokeWidth={2} dot={false} activeDot={activeDot} isAnimationActive={false} />
+            {high.temp !== low.temp &&
+              [high, low].map((p) => (
+                <ReferenceDot
+                  key={p.t}
+                  x={p.t}
+                  y={p.temp}
+                  {...activeDot}
+                  fill={COLOR.temp}
+                  label={{ value: `${p.temp}°`, position: p === high ? 'top' : 'bottom', ...directLabel }}
+                />
+              ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="mt-1 text-xs text-slate-400">
+        {showPrecip ? `Chance of precipitation, up to ${maxPop}%` : 'Chance of precipitation stays under 5%'}
+      </p>
+      {showPrecip && (
+        <div className="h-16">
           <ResponsiveContainer>
-            <LineChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke="#1e293b" vertical={false} />
-              <XAxis
-                dataKey="t"
-                type="number"
-                domain={['dataMin', 'dataMax']}
-                tickFormatter={(v: number) =>
-                  new Date(v).toLocaleTimeString(undefined, { hour: 'numeric' })
-                }
-                stroke="#475569"
-                tick={{ fill: '#94a3b8', fontSize: 11 }}
-                tickLine={false}
-              />
-              <YAxis width={30} stroke="#475569" tick={{ fill: '#94a3b8', fontSize: 11 }} tickLine={false} />
-              <Tooltip
-                contentStyle={{
-                  background: '#0f172a',
-                  border: '1px solid #334155',
-                  borderRadius: 6,
-                  fontSize: 12,
-                }}
-                labelStyle={{ color: '#94a3b8' }}
-                labelFormatter={(v) =>
-                  new Date(Number(v)).toLocaleString(undefined, {
-                    weekday: 'short',
-                    hour: 'numeric',
-                  })
-                }
-                formatter={(value, _name, item) => {
-                  const pop = (item?.payload as { pop?: number | null })?.pop
-                  const summary = (item?.payload as { summary?: string })?.summary
-                  return [
-                    `${value}°F${pop != null ? ` · ${pop}% precip` : ''} — ${summary}`,
-                    'Temperature',
-                  ]
-                }}
-              />
-              <Line type="monotone" dataKey="temp" stroke={LINE} strokeWidth={2} dot={false} />
-            </LineChart>
+            <BarChart data={points} margin={{ ...MARGIN, top: 6 }} syncId={`hourly-${place.lat},${place.lon}`}>
+              <CartesianGrid {...gridProps} />
+              <XAxis dataKey="t" type="number" domain={domain} ticks={ticks} tickFormatter={hourOrDay} height={18} {...axisProps} />
+              <YAxis width={32} domain={[0, 100]} ticks={[0, 50, 100]} {...yAxisProps} />
+              <Tooltip cursor={cursorProps} content={() => null} />
+              <Bar dataKey="pop" fill={COLOR.precip} barSize={6} radius={[3, 3, 0, 0]} isAnimationActive={false} />
+            </BarChart>
           </ResponsiveContainer>
         </div>
       )}

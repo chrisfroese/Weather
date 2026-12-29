@@ -9,7 +9,10 @@ interface Props {
 }
 
 export default function LayerPanel({ layers, onChange }: Props) {
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(
+    // on phones the open panel would cover most of the map
+    () => window.matchMedia('(max-width: 640px)').matches,
+  )
 
   function update(id: string, patch: Partial<LayerConfig>) {
     onChange(layers.map((l) => (l.id === id ? { ...l, ...patch } : l)))
