@@ -98,7 +98,7 @@ Designed for a single-VPS deployment.
   (severity-colored), AQI, GLM lightning (rolling 60 min), streamflow gages
   (NWPS flood status), tide stations, fire hotspots + NIFC incidents, local
   sensors, day/night terminator. Click any feature for details + source link.
-- **Dashboard**: 13 widget types (conditions, forecasts, alerts, AQI, UV,
+- **Dashboard**: 14 widget types (conditions, forecasts, wind, alerts, AQI, UV,
   sun/moon, tides, streamflow, fires, lightning, prior-years, sensors) with
   add/remove, drag-or-keyboard reorder, and per-widget location pinning —
   all persisted locally.

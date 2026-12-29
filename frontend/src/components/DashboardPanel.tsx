@@ -49,6 +49,7 @@ import SensorsWidget from './widgets/SensorsWidget'
 
 // chart widgets pull in Recharts; lazy-load so it stays out of the main bundle
 const HourlyForecastWidget = lazy(() => import('./widgets/HourlyForecastWidget'))
+const WindWidget = lazy(() => import('./widgets/WindWidget'))
 const StreamflowWidget = lazy(() => import('./widgets/StreamflowWidget'))
 const TideWidget = lazy(() => import('./widgets/TideWidget'))
 
@@ -56,6 +57,7 @@ const WIDGET_COMPONENTS: Record<WidgetId, ComponentType<{ place: Place }>> = {
   current: CurrentConditionsWidget,
   forecast: ForecastWidget,
   hourly: HourlyForecastWidget,
+  wind: WindWidget,
   alerts: AlertsWidget,
   aqi: AQIWidget,
   uv: UVWidget,

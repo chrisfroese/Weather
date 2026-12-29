@@ -1,7 +1,7 @@
 /** Shared chart styling and tooltip, so every chart reads the same way.
  * Colors mean the same thing everywhere: orange is temperature (the high when
  * paired), blue is water level/flow (or the low when paired), aqua is
- * precipitation. Validated together for color-blind separation and contrast
+ * precipitation, violet is wind. Validated together for color-blind separation and contrast
  * on the panel surface (#0f172a). */
 
 import type { ReactNode } from 'react'
@@ -11,6 +11,7 @@ export const COLOR = {
   water: '#338ced',
   low: '#338ced',
   precip: '#00a888',
+  wind: '#9085e9',
   surface: '#0f172a',
   grid: '#1e293b',
   axis: '#475569',
