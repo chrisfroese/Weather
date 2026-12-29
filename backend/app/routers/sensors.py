@@ -42,13 +42,14 @@ class SensorIn(BaseModel):
     active: bool = True
 
 
-class SensorOut(BaseModel):
+class PublicSensorOut(BaseModel):
+    """Sensor fields safe to serve without auth."""
+
     id: int
     name: str
     sensor_type: str
     lat: float
     lon: float
-    endpoint_url: str
     protocol: str
     poll_interval_seconds: int
     has_auth: bool
@@ -57,6 +58,12 @@ class SensorOut(BaseModel):
     last_reading: dict[str, Any] | None
     last_polled_at: float | None
     last_error: str | None
+
+
+class SensorOut(PublicSensorOut):
+    """Admin view: adds the endpoint URL, which may embed credentials."""
+
+    endpoint_url: str
 
 
 def _to_out(sensor: SensorSource) -> SensorOut:
@@ -153,10 +160,12 @@ async def delete_sensor(sensor_id: int, state: Annotated[AppState, Depends(get_s
 
 
 @public_router.get("")
-async def active_sensors(state: Annotated[AppState, Depends(get_state)]) -> list[SensorOut]:
+async def active_sensors(
+    state: Annotated[AppState, Depends(get_state)],
+) -> list[PublicSensorOut]:
     """Active sensors with latest readings (map layer + widget source)."""
     async with state.sessions() as session:
         rows = (
             (await session.execute(select(SensorSource).where(SensorSource.active))).scalars().all()
         )
-    return [_to_out(s) for s in rows]
+    return [PublicSensorOut(**_to_out(s).model_dump(exclude={"endpoint_url"})) for s in rows]

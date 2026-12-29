@@ -41,7 +41,7 @@ from app.sensor_poller import SensorPoller
 from app.upstream import UpstreamError
 
 settings = get_settings()
-setup_logging(settings.log_level)
+setup_logging(settings.log_level, settings.secret_values())
 
 
 @asynccontextmanager

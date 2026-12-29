@@ -67,6 +67,13 @@ persisted fallback file otherwise) and enforces per-source rate limits.
 
    App: <http://localhost:5173> (proxies `/api` to the backend)
 
+4. **Every time after that**, start both with one command, from any folder
+   (Linux or WSL; Ctrl+C stops both):
+
+   ```sh
+   /path/to/Weather/dev.sh
+   ```
+
 ## Docker (deployment)
 
 ```sh

@@ -197,7 +197,7 @@ export default function MapView({ layers }: Props) {
             type: 'Feature',
             properties: {
               aqi: o.AQI,
-              label: `${o.ParameterName}: AQI ${o.AQI} (${o.Category?.Name ?? ''}) — ${o.ReportingArea ?? ''}`,
+              label: `${o.ParameterName}: AQI ${o.AQI} (${o.Category?.Name ?? ''}) — ${o.SiteName ?? o.ReportingArea ?? ''}`,
               color: aqiCategory(o.AQI).color,
             },
             geometry: { type: 'Point', coordinates: [o.Longitude, o.Latitude] },
